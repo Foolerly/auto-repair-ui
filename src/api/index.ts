@@ -1,5 +1,7 @@
 import axios from 'axios';
 import { ElMessage } from 'element-plus';
+import { OfflineDemoRepository } from '../demo/offlineRepository';
+import { executeH5Request } from './h5Request';
 
 const request = axios.create({
   timeout: 10000,
@@ -70,6 +72,9 @@ clientRequest.interceptors.request.use((config) => {
   if (customer?.token) {
     config.headers.Authorization = `Bearer ${customer.token}`;
   }
+  if (window.location.hostname.endsWith('.ngrok-free.dev')) {
+    config.headers['ngrok-skip-browser-warning'] = 'true';
+  }
   return config;
 });
 
@@ -100,25 +105,163 @@ clientRequest.interceptors.response.use(
   }
 );
 
-export const clientRegister = (data: any) => clientRequest.post('/api/client/register', data)
-export const clientLogin = (data: any) => clientRequest.post('/api/client/login', data)
-export const getMyOrders = () => clientRequest.get('/api/client/orders')
-export const getOrderDetail = (id: number) => clientRequest.get(`/api/client/orders/${id}`)
-export const getQuote = (workOrderId: number) => clientRequest.get(`/api/quote/work-order/${workOrderId}`)
-export const confirmQuote = (id: number) => clientRequest.put(`/api/quote/${id}/confirm`)
-export const rejectQuote = (id: number, remark?: string) => clientRequest.put(`/api/quote/${id}/reject`, remark ? { remark } : {})
-export const clientPay = (data: any) => clientRequest.post('/api/client/pay', data)
-export const getVehicles = (customerId: number) => clientRequest.get(`/api/vehicle/customer/${customerId}`)
-export const addVehicle = (data: any) => clientRequest.post('/api/vehicle', data)
-export const createWorkOrderApi = (data: any) => clientRequest.post('/api/work-order', data)
+export const isOfflineDemo = import.meta.env.VITE_DEMO_MODE === 'offline';
+
+let offlineRepository: OfflineDemoRepository | null = null;
+
+const getOfflineRepository = () => {
+  if (!offlineRepository) {
+    offlineRepository = new OfflineDemoRepository(localStorage);
+  }
+  return offlineRepository;
+};
+
+const h5Request = (online: () => Promise<unknown>, local: () => Promise<unknown>) =>
+  executeH5Request<any>(isOfflineDemo, online, local, error => {
+    ElMessage.error(error.message);
+  });
+
+export const clientRegister = (data: any) =>
+  h5Request(
+    () => clientRequest.post('/api/client/register', data),
+    () => getOfflineRepository().clientRegister(data),
+  );
+export const clientLogin = (data: any) =>
+  h5Request(
+    () => clientRequest.post('/api/client/login', data),
+    () => getOfflineRepository().clientLogin(data),
+  );
+export const getMyOrders = () =>
+  h5Request(
+    () => clientRequest.get('/api/client/orders'),
+    () => getOfflineRepository().getMyOrders(),
+  );
+export const getOrderDetail = (id: number) =>
+  h5Request(
+    () => clientRequest.get(`/api/client/orders/${id}`),
+    () => getOfflineRepository().getOrderDetail(id),
+  );
+export const getQuote = (workOrderId: number) =>
+  h5Request(
+    () => clientRequest.get(`/api/quote/work-order/${workOrderId}`),
+    () => getOfflineRepository().getQuote(workOrderId),
+  );
+export const confirmQuote = (id: number) =>
+  h5Request(
+    () => clientRequest.put(`/api/quote/${id}/confirm`),
+    () => getOfflineRepository().confirmQuote(id),
+  );
+export const rejectQuote = (id: number, remark?: string) =>
+  h5Request(
+    () => clientRequest.put(`/api/quote/${id}/reject`, remark ? { remark } : {}),
+    () => getOfflineRepository().rejectQuote(id, remark),
+  );
+export const clientPay = (data: any) =>
+  h5Request(
+    () => clientRequest.post('/api/client/pay', data),
+    () => getOfflineRepository().clientPay(data),
+  );
+export const createWorkOrderAlipayPayment = (id: number) =>
+  h5Request(
+    () => clientRequest.post(`/api/client/payments/work-order/${id}`),
+    async () => {
+      const paid: any = await getOfflineRepository().clientPay({
+        workOrderId: id,
+        paymentMethod: 3,
+      });
+      return {
+        code: 200,
+        message: paid.message,
+        data: {
+          paymentNo: `OFFLINE-WO-${id}`,
+          paymentForm: '',
+          paymentStatus: 1,
+        },
+      };
+    },
+  );
+export const getVehicles = (customerId: number) =>
+  h5Request(
+    () => clientRequest.get(`/api/vehicle/customer/${customerId}`),
+    () => getOfflineRepository().getVehicles(customerId),
+  );
+export const addVehicle = (data: any) =>
+  h5Request(
+    () => clientRequest.post('/api/vehicle', data),
+    () => getOfflineRepository().addVehicle(data),
+  );
+export const createWorkOrderApi = (data: any) =>
+  h5Request(
+    () => clientRequest.post('/api/work-order', data),
+    () => getOfflineRepository().createWorkOrderApi(data),
+  );
 
 // ===== H5 配件商城 =====
-export const getMallParts = (params?: any) => clientRequest.get('/api/client/parts', { params })
-export const getMallCategories = () => clientRequest.get('/api/client/part-categories')
-export const createClientSalesOrder = (data: any) => clientRequest.post('/api/client/sales-order', data)
-export const getMySalesOrders = () => clientRequest.get('/api/client/sales-orders')
-export const getMySalesOrderDetail = (id: number) => clientRequest.get(`/api/client/sales-orders/${id}`)
+export const getMallParts = (params?: any) =>
+  h5Request(
+    () => clientRequest.get('/api/client/parts', { params }),
+    () => getOfflineRepository().getMallParts(params),
+  );
+export const getMallCategories = () =>
+  h5Request(
+    () => clientRequest.get('/api/client/part-categories'),
+    () => getOfflineRepository().getMallCategories(),
+  );
+export const createClientSalesOrder = (data: any) =>
+  h5Request(
+    () => clientRequest.post('/api/client/sales-order', data),
+    () => getOfflineRepository().createClientSalesOrder(data),
+  );
+export const getMySalesOrders = () =>
+  h5Request(
+    () => clientRequest.get('/api/client/sales-orders'),
+    () => getOfflineRepository().getMySalesOrders(),
+  );
+export const getMySalesOrderDetail = (id: number) =>
+  h5Request(
+    () => clientRequest.get(`/api/client/sales-orders/${id}`),
+    () => getOfflineRepository().getMySalesOrderDetail(id),
+  );
 export const payClientSalesOrder = (id: number, paymentMethod: number) =>
-  clientRequest.post(`/api/client/sales-orders/${id}/pay`, { paymentMethod })
+  h5Request(
+    () => clientRequest.post(`/api/client/sales-orders/${id}/pay`, { paymentMethod }),
+    () => getOfflineRepository().payClientSalesOrder(id, paymentMethod),
+  );
+export const createSalesOrderAlipayPayment = (id: number) =>
+  h5Request(
+    () => clientRequest.post(`/api/client/payments/sales-order/${id}`),
+    async () => {
+      const paid: any = await getOfflineRepository().payClientSalesOrder(id, 3);
+      return {
+        code: 200,
+        message: paid.message,
+        data: {
+          paymentNo: `OFFLINE-SO-${id}`,
+          paymentForm: '',
+          paymentStatus: 1,
+        },
+      };
+    },
+  );
+export const getClientPaymentStatus = (paymentNo: string) =>
+  h5Request(
+    () => clientRequest.get(`/api/client/payments/${encodeURIComponent(paymentNo)}`),
+    async () => ({
+      code: 200,
+      message: 'success',
+      data: {
+        paymentNo,
+        paymentStatus: 1,
+        paymentMethod: 3,
+        amount: 0,
+        providerTradeNo: null,
+        paymentTime: new Date().toISOString(),
+      },
+    }),
+  );
+
+export const resetOfflineDemo = () => {
+  getOfflineRepository().reset();
+};
 
 export default request;

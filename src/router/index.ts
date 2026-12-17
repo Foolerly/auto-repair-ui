@@ -1,5 +1,7 @@
-import { createRouter, createWebHistory } from 'vue-router';
+import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router';
 import { ElMessage } from 'element-plus';
+
+const offlineDemo = import.meta.env.VITE_DEMO_MODE === 'offline';
 
 const ROUTE_PERMISSIONS: Record<string, string> = {
   '/customer': 'customer:manage',
@@ -25,7 +27,7 @@ const ROUTE_PERMISSIONS: Record<string, string> = {
 };
 
 const router = createRouter({
-  history: createWebHistory(),
+  history: offlineDemo ? createWebHashHistory() : createWebHistory(),
   routes: [
     // 管理后台登录
     {
@@ -37,7 +39,7 @@ const router = createRouter({
     {
       path: '/',
       component: () => import('../views/Layout.vue'),
-      redirect: '/dashboard',
+      redirect: offlineDemo ? '/h5/login' : '/dashboard',
       children: [
         { path: 'dashboard', name: 'Dashboard', component: () => import('../views/Dashboard.vue') },
         { path: 'user', name: 'User', component: () => import('../views/user/UserList.vue') },
@@ -75,6 +77,7 @@ const router = createRouter({
         { path: 'order/:id', name: 'H5OrderDetail', component: () => import('../views/h5/OrderDetail.vue') },
         { path: 'quote/:workOrderId', name: 'H5QuoteConfirm', component: () => import('../views/h5/QuoteConfirm.vue') },
         { path: 'payment/:id', name: 'H5Payment', component: () => import('../views/h5/Payment.vue') },
+        { path: 'payment-result', name: 'H5PaymentResult', component: () => import('../views/h5/PaymentResult.vue') },
         { path: 'mall', name: 'H5Mall', component: () => import('../views/h5/Mall.vue') },
         { path: 'my-orders', name: 'H5MyOrders', component: () => import('../views/h5/MyOrders.vue') },
       ],

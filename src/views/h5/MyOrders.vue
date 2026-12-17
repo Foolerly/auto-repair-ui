@@ -24,7 +24,7 @@
           </div>
           <div class="order-ops">
             <el-button size="small" text @click="openDetail(o)">查看明细</el-button>
-            <el-button size="small" type="primary" v-if="o.salesStatus === 0" @click="openPay(o)">去支付</el-button>
+            <el-button size="small" type="primary" v-if="o.salesStatus === 0" :loading="payingId === o.id" @click="handlePay(o)">支付宝支付</el-button>
             <span v-else-if="o.salesStatus === 1" class="order-hint">已付款，门店备货中</span>
           </div>
         </div>
@@ -40,19 +40,6 @@
           <div class="cart-total">合计：¥{{ detail.order.totalAmount }}</div>
         </div>
       </el-dialog>
-
-      <el-dialog v-model="payVisible" title="订单支付" width="86%">
-        <div class="pay-amount">¥{{ payOrder ? payOrder.totalAmount : 0 }}</div>
-        <el-radio-group v-model="paymentMethod">
-          <el-radio :value="2">微信支付</el-radio>
-          <el-radio :value="3">支付宝</el-radio>
-          <el-radio :value="1">现金</el-radio>
-        </el-radio-group>
-        <template #footer>
-          <el-button @click="payVisible = false">取消</el-button>
-          <el-button type="primary" :loading="paying" @click="handlePay">确认支付</el-button>
-        </template>
-      </el-dialog>
     </div>
   </div>
 </template>
@@ -60,7 +47,13 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { ElMessage } from 'element-plus';
-import { getMySalesOrders, getMySalesOrderDetail, payClientSalesOrder } from '../../api';
+import {
+  createSalesOrderAlipayPayment,
+  getMySalesOrderDetail,
+  getMySalesOrders,
+  isOfflineDemo,
+} from '../../api';
+import { submitAlipayForm } from '../../api/alipayPayment';
 
 const STATUS: Record<number, string> = { 0: '待付款', 1: '待发货', 2: '已完成', 3: '已取消' };
 
@@ -68,10 +61,7 @@ const orders = ref<any[]>([]);
 const loading = ref(true);
 const detailVisible = ref(false);
 const detail = ref<any>(null);
-const payVisible = ref(false);
-const payOrder = ref<any>(null);
-const paymentMethod = ref(2);
-const paying = ref(false);
+const payingId = ref<number | null>(null);
 
 const fmt = (t: string) => (t ? new Date(t).toLocaleString('zh-CN') : '-');
 
@@ -91,22 +81,18 @@ async function openDetail(o: any) {
   detailVisible.value = true;
 }
 
-function openPay(o: any) {
-  payOrder.value = o;
-  paymentMethod.value = 2;
-  payVisible.value = true;
-}
-
-async function handlePay() {
-  if (!payOrder.value) return;
-  paying.value = true;
+async function handlePay(order: any) {
+  payingId.value = order.id;
   try {
-    await payClientSalesOrder(payOrder.value.id, paymentMethod.value);
-    ElMessage.success('支付成功');
-    payVisible.value = false;
-    await load();
+    const res: any = await createSalesOrderAlipayPayment(order.id);
+    if (isOfflineDemo) {
+      ElMessage.success('支付成功');
+      await load();
+      return;
+    }
+    submitAlipayForm(res.data.paymentForm);
   } finally {
-    paying.value = false;
+    payingId.value = null;
   }
 }
 
@@ -156,5 +142,4 @@ onMounted(load);
   font-size: 13px;
 }
 .cart-total { margin-top: 16px; text-align: right; font-size: 16px; font-weight: 700; color: #f56c6c; }
-.pay-amount { text-align: center; font-size: 28px; font-weight: 700; color: #f56c6c; margin-bottom: 20px; }
 </style>

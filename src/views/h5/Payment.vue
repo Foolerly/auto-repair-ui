@@ -9,14 +9,13 @@
         <h3>工单号：{{ order.orderNo }}</h3>
         <p style="font-size:32px;font-weight:bold;color:#f56c6c;margin:20px 0">¥{{ amount }}</p>
 
-        <el-radio-group v-model="paymentMethod" style="margin-bottom:20px">
-          <el-radio :value="2">微信支付</el-radio>
-          <el-radio :value="3">支付宝</el-radio>
-          <el-radio :value="1">现金</el-radio>
-        </el-radio-group>
+        <div class="pay-channel">
+          <span class="pay-channel-name">支付宝</span>
+          <span class="pay-channel-tip">跳转支付宝安全支付</span>
+        </div>
 
-        <el-button type="danger" size="large" @click="handlePay" :loading="loading" style="width:100%">
-          确认支付 ¥{{ amount }}
+        <el-button type="primary" size="large" @click="handlePay" :loading="loading" style="width:100%">
+          支付宝支付 ¥{{ amount }}
         </el-button>
       </el-card>
       <el-skeleton v-else :rows="3" animated style="max-width:500px;margin:0 auto" />
@@ -27,14 +26,18 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getOrderDetail, clientPay } from '../../api'
+import {
+  createWorkOrderAlipayPayment,
+  getOrderDetail,
+  isOfflineDemo,
+} from '../../api'
+import { submitAlipayForm } from '../../api/alipayPayment'
 import { ElMessage } from 'element-plus'
 
 const route = useRoute()
 const router = useRouter()
 const order = ref<any>(null)
 const amount = ref(0)
-const paymentMethod = ref(2)
 const loading = ref(false)
 
 onMounted(async () => {
@@ -49,14 +52,29 @@ onMounted(async () => {
 const handlePay = async () => {
   loading.value = true
   try {
-    await clientPay({
-      workOrderId: order.value.id,
-      paymentMethod: paymentMethod.value
-    })
-    ElMessage.success('支付成功')
-    setTimeout(() => router.push({ path: '/h5/order/' + order.value.id }), 1000)
+    const res: any = await createWorkOrderAlipayPayment(order.value.id)
+    if (isOfflineDemo) {
+      ElMessage.success('支付成功')
+      router.replace({ path: '/h5/order/' + order.value.id })
+      return
+    }
+    submitAlipayForm(res.data.paymentForm)
   } catch { /* ignore */ } finally { loading.value = false }
 }
 </script>
 
-<style scoped>.h5-page { min-height:100vh; background:#f5f7fa; }</style>
+<style scoped>
+.h5-page { min-height:100vh; background:#f5f7fa; }
+.pay-channel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  border: 1px solid #1677ff;
+  border-radius: 8px;
+  background: #eff6ff;
+}
+.pay-channel-name { color: #1677ff; font-size: 15px; font-weight: 700; }
+.pay-channel-tip { color: var(--text-2); font-size: 12px; }
+</style>

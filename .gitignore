@@ -1,6 +1,10 @@
 # 依赖与构建产物
 node_modules/
 dist/
+.android-sdk/
+.gradle-user-home/
+.tmp/
+outputs/
 
 # IDE
 .idea/
