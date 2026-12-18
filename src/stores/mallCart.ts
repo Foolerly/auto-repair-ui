@@ -4,6 +4,7 @@ import { ref, computed } from 'vue';
 export interface MallCartItem {
   partId: number;
   partName: string;
+  image?: string;
   unitPrice: number;
   qty: number;
 }

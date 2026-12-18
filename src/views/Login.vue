@@ -82,11 +82,12 @@ async function handleLogin() {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: #1b2c33;
+  background: linear-gradient(#002226 44%, transparent 75%), url('/images/garage.png') right 78% / auto 36% no-repeat, #002226;
   color: #fff;
 }
 
 .brand-inner {
+  margin-bottom: 28vh;
   position: relative;
   z-index: 1;
   width: 420px;

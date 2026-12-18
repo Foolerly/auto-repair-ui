@@ -43,6 +43,23 @@ try {
   await page.waitForURL('**/#/h5/history');
   await page.getByText('WX20261128002').waitFor();
 
+  await page.getByRole('link', { name: '商城' }).click();
+  await page.locator('.product').first().waitFor();
+  const images = await page.locator('.product .sample').evaluateAll(nodes =>
+    nodes.map(node => getComputedStyle(node).backgroundImage));
+  assert.equal(images.length, 6);
+  for (const url of new Set(images)) {
+    await page.evaluate(async value => {
+      const image = new Image();
+      image.src = value.slice(5, -2);
+      await image.decode();
+    }, url);
+  }
+  await page.locator('.product').first().click();
+  await page.getByRole('button', { name: '加入购物车', exact: true }).click();
+  await page.getByRole('button', { name: '购物车', exact: true }).click();
+  await page.locator('.cart-item .part-photo').waitFor();
+
   assert.deepEqual(apiRequests, [], `离线页面不应请求后端: ${apiRequests.join(', ')}`);
   assert.deepEqual(pageErrors, [], `页面不应出现运行错误: ${pageErrors.join(', ')}`);
 

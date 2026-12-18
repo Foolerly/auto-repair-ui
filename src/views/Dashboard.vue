@@ -392,6 +392,8 @@ onMounted(loadDashboard);
 .dash-date { font-size: 13px; color: var(--text-2); }
 
 .stat-card {
+  box-shadow: 0 4px 16px #153c4908;
+  border-top: 3px solid var(--brand);
   display: flex;
   align-items: center;
   gap: 14px;

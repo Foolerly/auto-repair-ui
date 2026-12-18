@@ -33,7 +33,13 @@
 
       <el-table :data="tableData" border stripe v-loading="loading">
         <el-table-column prop="id" label="ID" width="60" />
-        <el-table-column prop="partName" label="配件名称" min-width="140" />
+        <el-table-column label="配件名称" min-width="195">
+          <template #default="{ row }">
+            <button class="part-link" @click="preview = row">
+              <PartPhoto :name="row.partName" :image="row.image" />{{ row.partName }}
+            </button>
+          </template>
+        </el-table-column>
         <el-table-column prop="spec" label="规格" width="110" />
         <el-table-column label="分类" width="120">
           <template #default="{ row }">
@@ -70,17 +76,27 @@
         @change="fetchData"
       />
 
-      <el-dialog :title="isEdit ? '编辑配件' : '新增配件'" v-model="dialogVisible" width="550px">
-        <el-form :model="form" label-width="80px">
+      <el-dialog :model-value="!!preview" width="min(90%,420px)" :title="preview?.partName" @close="preview = null">
+        <PartPhoto v-if="preview" :name="preview.partName" :image="preview.image" style="width:100%" />
+      </el-dialog>
+      <el-dialog :title="isEdit ? '编辑配件' : '新增配件'" :close-on-click-modal="!saving" :close-on-press-escape="!saving" :show-close="!saving" v-model="dialogVisible" width="min(94%,740px)">
+        <el-form :disabled="saving" :model="form" label-width="80px">
+          <el-form-item label="配件图片">
+            <PartPhoto :name="form.partName" :image="form.image" style="width:84px" />
+            <input hidden type="file" ref="picker" accept="image/png,image/jpeg" @change="pickImage" />
+            <el-button style="margin-left:12px" @click="picker?.click()">{{ form.image ? '更换图片' : '上传图片' }}</el-button>
+            <el-button v-if="form.image" text type="danger" @click="clearImage">移除</el-button>
+            <small>JPG / PNG，最大 1 MB，未上传时使用示意图</small>
+          </el-form-item>
           <el-row :gutter="12">
             <el-col :span="12"><el-form-item label="名称" required><el-input v-model="form.partName" /></el-form-item></el-col>
             <el-col :span="12"><el-form-item label="规格"><el-input v-model="form.spec" /></el-form-item></el-col>
           </el-row>
           <el-row :gutter="12">
-            <el-col :span="6"><el-form-item label="分类"><el-select v-model="form.categoryId" clearable placeholder="选择分类" style="width:100%"><el-option v-for="c in categories" :key="c.id" :label="categoryOptionLabel(c)" :value="c.id" /></el-select></el-form-item></el-col>
-            <el-col :span="6"><el-form-item label="进价"><el-input-number v-model="form.purchasePrice" :precision="2" :min="0" style="width:100%" /></el-form-item></el-col>
-            <el-col :span="6"><el-form-item label="零售价"><el-input-number v-model="form.salePrice" :precision="2" :min="0" style="width:100%" /></el-form-item></el-col>
-            <el-col :span="6"><el-form-item label="批发价"><el-input-number v-model="form.wholesalePrice" :precision="2" :min="0" style="width:100%" /></el-form-item></el-col>
+            <el-col :span="12"><el-form-item label="分类"><el-select v-model="form.categoryId" clearable placeholder="选择分类" style="width:100%"><el-option v-for="c in categories" :key="c.id" :label="categoryOptionLabel(c)" :value="c.id" /></el-select></el-form-item></el-col>
+            <el-col :span="12"><el-form-item label="进价"><el-input-number v-model="form.purchasePrice" :precision="2" :min="0" style="width:100%" /></el-form-item></el-col>
+            <el-col :span="12"><el-form-item label="零售价"><el-input-number v-model="form.salePrice" :precision="2" :min="0" style="width:100%" /></el-form-item></el-col>
+            <el-col :span="12"><el-form-item label="批发价"><el-input-number v-model="form.wholesalePrice" :precision="2" :min="0" style="width:100%" /></el-form-item></el-col>
           </el-row>
           <el-row :gutter="12">
             <el-col :span="8"><el-form-item label="当前库存"><el-input-number v-model="form.stockQty" disabled :min="0" style="width:100%" /></el-form-item></el-col>
@@ -96,8 +112,8 @@
           <el-form-item label="备注"><el-input v-model="form.remark" /></el-form-item>
         </el-form>
         <template #footer>
-          <el-button @click="dialogVisible = false">取消</el-button>
-          <el-button type="primary" @click="handleSave">保存</el-button>
+          <el-button :disabled="saving" @click="dialogVisible = false">取消</el-button>
+          <el-button type="primary" :loading="saving" @click="handleSave">保存</el-button>
         </template>
       </el-dialog>
     </section>
@@ -109,6 +125,29 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import request from '../../api';
 import { useUserStore } from '../../stores/user';
+
+import PartPhoto from '../../components/PartPhoto.vue';
+
+const preview = ref<any>(null);
+const picker = ref<HTMLInputElement>();
+const saving = ref(false);
+let pending: File | undefined;
+function clearImage() {
+  pending = undefined;
+  form.image = '';
+}
+function pickImage() {
+  const input = picker.value!;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  if (!['image/png', 'image/jpeg'].includes(file.type) || file.size > 1048576)
+    return ElMessage.warning('请选择 1 MB 以内的 JPG 或 PNG 图片');
+  pending = file;
+  const reader = new FileReader();
+  reader.onload = () => { if (pending === file) form.image = reader.result; };
+  reader.readAsDataURL(file);
+}
 
 const search = reactive({ page: 1, size: 10, keyword: '' });
 const tableData = ref<any[]>([]);
@@ -161,6 +200,7 @@ async function fetchLowStock() {
 }
 
 async function openDialog(row?: any) {
+  clearImage();
   isEdit.value = !!row;
   if (row) {
     Object.assign(form, row);
@@ -178,11 +218,24 @@ async function openDialog(row?: any) {
 }
 
 async function handleSave() {
-  if (isEdit.value) await request.put('/api/part', { ...form });
-  else await request.post('/api/part', { ...form });
-  ElMessage.success(isEdit.value ? '修改成功' : '新增成功');
-  dialogVisible.value = false;
-  fetchData();
+  if (saving.value || !form.partName.trim()) return ElMessage.warning('请填写配件名称');
+  saving.value = true;
+  try {
+    if (pending) {
+      const body = new FormData();
+      body.append('file', pending);
+      const response = await request.post('/api/part-images', body);
+      pending = undefined;
+      form.image = response.data;
+    }
+    if (isEdit.value) await request.put('/api/part', { ...form });
+    else await request.post('/api/part', { ...form });
+    ElMessage.success(isEdit.value ? '修改成功' : '新增成功');
+    dialogVisible.value = false;
+    fetchData();
+  } finally {
+    saving.value = false;
+  }
 }
 
 async function handleDelete(id: number) {
@@ -210,6 +263,8 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.part-link { display: flex; align-items: center; gap: 10px; text-align: left; cursor: zoom-in; background: none; color: var(--text-1); border: none; font-weight: 600; }
+small { color: var(--text-2); margin-left: 10px; }
 .part-layout {
   display: flex;
   align-items: flex-start;

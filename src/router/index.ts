@@ -67,6 +67,7 @@ const router = createRouter({
     // H5 客户端
     {
       path: '/h5',
+      component: () => import('../views/h5/CustomerLayout.vue'),
       children: [
         { path: '', redirect: '/h5/login' },
         { path: 'login', name: 'H5Login', component: () => import('../views/h5/Login.vue') },
