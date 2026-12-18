@@ -180,6 +180,18 @@ export const createWorkOrderAlipayPayment = (id: number) =>
       };
     },
   );
+export const updateProfile = (name: string) => h5Request(
+  () => clientRequest.put('/api/client/profile', {name}),
+  () => getOfflineRepository().updateProfile(name),
+);
+export const updateVehicle = (data: any) => h5Request(
+  () => clientRequest.put('/api/vehicle', data),
+  () => getOfflineRepository().updateVehicle(data),
+);
+export const deleteVehicle = (id: number) => h5Request(
+  () => clientRequest.delete('/api/vehicle/' + id),
+  () => getOfflineRepository().deleteVehicle(id),
+);
 export const getVehicles = (customerId: number) =>
   h5Request(
     () => clientRequest.get(`/api/vehicle/customer/${customerId}`),

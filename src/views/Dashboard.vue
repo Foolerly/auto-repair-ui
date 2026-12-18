@@ -25,6 +25,33 @@
       </el-col>
     </el-row>
 
+    <section v-if="role==='boss' || role==='admin'" class="business">
+      <div class="business-head">
+        <h3>收支与成本分析</h3>
+        <el-date-picker v-model="month" type="month" value-format="YYYY-MM" format="YYYY 年 MM 月"
+          :clearable="false" style="width:158px" @change="loadDashboard" />
+      </div>
+      <template v-if="report">
+        <div class="metrics">
+          <div v-for="m in metrics" :key="m.key">
+            <span>{{ m.label }}</span>
+            <strong>{{ formatMoney(report[m.key]) }}</strong>
+          </div>
+        </div>
+        <p class="business-note">净采购额为当月入库金额减退货金额，与实际付款时间可能不同。配件成本按当月领用、销售出库扣除退料后的数量与当前进价估算。</p>
+        <h3>员工业务数据</h3>
+        <el-table :data="report.employees" empty-text="所选月份暂无业务记录" stripe>
+          <el-table-column prop="employeeName" label="经手人" min-width="140" />
+          <el-table-column prop="opened" label="接待开单" align="right" sortable />
+          <el-table-column prop="finished" label="维修结单" align="right" sortable />
+          <el-table-column label="配件销售实收" align="right" min-width="150">
+            <template #default="{row}">{{formatMoney(row.sales)}}</template>
+          </el-table-column>
+        </el-table>
+      </template>
+      <el-empty v-else-if="!loading" description="经营数据暂时无法加载" />
+    </section>
+
     <template v-if="quickLinks.length">
       <h3 class="section-title">快捷入口</h3>
       <div class="quick-grid">
@@ -119,6 +146,17 @@ import request from '../api/index';
 import { useUserStore } from '../stores/user';
 
 const userStore = useUserStore();
+const month = ref(todayMonth());
+function todayMonth() {
+  const now = new Date();
+  return now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2, '0');
+}
+const report = ref<any>(null);
+const metrics = [
+  {key:'repairRevenue',label:'维修实收'}, {key:'salesRevenue',label:'销售实收'},
+  {key:'purchases',label:'采购入库'}, {key:'returns',label:'采购退货'},
+  {key:'netPurchases',label:'净采购额'}, {key:'estimatedCost',label:'配件成本估算'},
+];
 type RoleKey = 'admin' | 'boss' | 'reception' | 'technician' | 'purchaser' | 'staff';
 type DetailType = '' | 'lowStock' | 'settlement' | 'activeOrders';
 
@@ -242,10 +280,14 @@ async function loadDashboard() {
         card('客户总数', '-', UserFilled, '#0d9488', '#d7f1ee'),
         card('维修工单', '-', Document, '#2563eb', '#dbeafe'),
         card('配件种类', '-', Box, '#d97706', '#fef3c7'),
-        card('本月营收', '¥0', Money, '#16a34a', '#dcfce7'),
+        card('所选月实收', '-', Money, '#16a34a', '#dcfce7'),
       ];
       try {
-        const res = await request.get('/api/dashboard/stats');
+        report.value = null;
+        const selectedMonth = month.value;
+        const res = await request.get('/api/dashboard/stats', {params:{month:selectedMonth}});
+        if (selectedMonth !== month.value) return;
+        report.value = res.data;
         const data = res.data;
         cards.value[0].count = data.customerCount ?? '-';
         cards.value[1].count = data.workOrderCount ?? '-';
@@ -401,4 +443,13 @@ onMounted(loadDashboard);
 @media (max-width: 900px) {
   .quick-grid { grid-template-columns: repeat(2, 1fr); }
 }
+.business { margin-top:22px; padding:20px; border:1px solid #e2e8f0; border-radius:14px; background:white }
+.business h3 { font-size:16px; color:#172e45; margin:0 0 14px }
+.business-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px }
+.business-head h3 { margin:0 }
+.metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:18px; padding:18px; background:#f3f8fa; border-radius:10px }
+.metrics span, .business-note { font-size:13px; color:#52697d }
+.metrics strong { display:block; margin-top:6px; font-size:19px; color:#183752; font-variant-numeric:tabular-nums }
+.metrics div:nth-child(-n+2) strong { color:#087968 }
+.business-note { line-height:1.7; margin:12px 0 24px }
 </style>

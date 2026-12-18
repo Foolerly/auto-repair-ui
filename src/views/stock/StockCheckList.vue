@@ -12,8 +12,8 @@
       <el-table-column prop="createTime" label="创建时间" width="170" />
       <el-table-column label="操作" width="180" fixed="right">
         <template #default="{row}">
-          <el-button size="small" @click="openDetail(row)">盘点</el-button>
-          <el-button size="small" type="danger" @click="handleDelete(row.id)">删除</el-button>
+          <el-button size="small" @click="openDetail(row)">{{row.checkStatus===1 ? '查看' : '盘点'}}</el-button>
+          <el-button v-if="row.checkStatus===0" size="small" type="danger" @click="handleDelete(row.id)">删除</el-button>
         </template>
       </el-table-column>
     </el-table>

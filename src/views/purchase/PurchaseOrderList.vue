@@ -14,6 +14,7 @@
       <el-table-column prop="id" label="ID" width="60" />
       <el-table-column prop="orderNo" label="采购单号" width="180" />
       <el-table-column prop="supplierId" label="供应商ID" width="80" />
+      <el-table-column prop="remark" label="来源与备注" min-width="150" show-overflow-tooltip />
       <el-table-column prop="totalAmount" label="总金额" width="100" />
       <el-table-column prop="orderStatus" label="状态" width="80">
         <template #default="{row}">{{ ['待审核','已审核','已入库','已取消'][row.orderStatus] }}</template>
@@ -22,10 +23,10 @@
       <el-table-column prop="createTime" label="创建时间" width="170" />
       <el-table-column label="操作" width="240" fixed="right">
         <template #default="{row}">
-          <el-button size="small" @click="openDialog(row)" :disabled="row.orderStatus===3">编辑</el-button>
+          <el-button size="small" @click="openDialog(row)" :disabled="row.orderStatus>=2">编辑</el-button>
           <el-button size="small" v-if="row.orderStatus===0" type="success" @click="updateStatus(row.id,1)">审核</el-button>
           <el-button size="small" v-if="row.orderStatus===1" type="success" @click="updateStatus(row.id,2)">入库</el-button>
-          <el-button size="small" v-if="row.orderStatus!==3" type="danger" @click="handleCancel(row.id)">取消</el-button>
+          <el-button size="small" v-if="row.orderStatus<2" type="danger" @click="handleCancel(row.id)">取消</el-button>
           <el-button size="small" v-if="row.orderStatus===3" type="danger" @click="handleDelete(row.id)">删除</el-button>
         </template>
       </el-table-column>
@@ -157,7 +158,7 @@ async function openDialog(row?: any) {
     const res = await request.get(`/api/purchase-order/${row.id}`);
     Object.assign(form, { ...res.data, items: res.data?.items ? [...res.data.items] : [] });
   } else {
-    Object.assign(form, { orderNo:'', supplierId:null, totalAmount:0, orderStatus:0, estimateArrivalTime:'', actualArrivalTime:'', purchaserId:null, remark:'', items: [] });
+    Object.assign(form, { id:undefined, orderNo:'', supplierId:null, totalAmount:0, orderStatus:0, estimateArrivalTime:'', actualArrivalTime:'', purchaserId:null, remark:'', items: [] });
   }
   dialogVisible.value = true;
 }

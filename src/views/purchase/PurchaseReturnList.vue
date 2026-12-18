@@ -22,7 +22,7 @@
         <template #default="{row}">
           <el-button v-if="row.returnStatus===0" size="small" type="success" @click="handleReturn(row.id)">退货</el-button>
           <el-button v-if="row.returnStatus===0" size="small" type="warning" @click="handleCancel(row.id)">取消</el-button>
-          <el-button size="small" type="danger" @click="handleDelete(row.id)">删除</el-button>
+          <el-button v-if="row.returnStatus!==1" size="small" type="danger" @click="handleDelete(row.id)">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -31,13 +31,15 @@
 
     <el-dialog title="新增退货单" v-model="dialogVisible" width="720px">
       <el-form label-width="70px">
-        <el-form-item label="供应商" required>
-          <el-select v-model="form.supplierId" style="width:100%"><el-option v-for="s in suppliers" :key="s.id" :label="s.supplierName" :value="s.id" /></el-select>
+        <el-form-item label="入库单" required>
+          <el-select v-model="form.purchaseOrderId" filterable placeholder="按原采购单号或供应商选择" @change="loadReceipt">
+            <el-option v-for="o in receipts" :key="o.id" :label="o.orderNo+' · '+supplierName(o.supplierId)" :value="o.id" />
+          </el-select>
         </el-form-item>
         <el-row :gutter="8" style="margin-bottom:8px">
-          <el-col :span="10"><el-select v-model="selectedPartId" placeholder="选择配件" filterable><el-option v-for="p in partList" :key="p.id" :label="p.partName" :value="p.id" /></el-select></el-col>
+          <el-col :span="10"><el-select v-model="selectedPartId" placeholder="选择配件" filterable><el-option v-for="p in receiptItems" :key="p.partId" :label="partName(p.partId)" :value="p.partId" /></el-select></el-col>
           <el-col :span="4"><el-input-number v-model="selectedQty" :min="1" /></el-col>
-          <el-col :span="4"><el-input-number v-model="selectedPrice" :min="0" :precision="2" /></el-col>
+          <el-col :span="4"><el-input-number :model-value="receiptItems.find(p=>p.partId===selectedPartId)?.unitPrice ?? 0" disabled :precision="2" /></el-col>
           <el-col :span="4"><el-button type="primary" @click="addItem">添加</el-button></el-col>
         </el-row>
         <el-table :data="form.items" border size="small">
@@ -72,7 +74,17 @@ const suppliers = ref<any[]>([]);
 const partList = ref<any[]>([]);
 const selectedPartId = ref<number | null>(null);
 const selectedQty = ref(1);
-const selectedPrice = ref(0);
+const receipts = ref<any[]>([]);
+const receiptItems = ref<any[]>([]);
+async function loadReceipt(id:number) {
+  form.items=[];
+  selectedPartId.value=null;
+  receiptItems.value=[];
+  const {data}=await request.get('/api/purchase-order/'+id);
+  if (id!==form.purchaseOrderId) return;
+  form.supplierId=data.supplierId;
+  receiptItems.value=data.items;
+}
 
 function supplierName(id: number) { return suppliers.value.find(s => s.id === id)?.supplierName || ('#' + id); }
 function partName(id: number) { return partList.value.find(p => p.id === id)?.partName || ('#' + id); }
@@ -93,18 +105,19 @@ async function fetchData() {
   loading.value = false;
 }
 
-function openDialog() {
-  Object.assign(form, { supplierId: null, items: [], reason: '' });
-  selectedPartId.value = null; selectedQty.value = 1; selectedPrice.value = 0;
+async function openDialog() {
+  receipts.value=(await request.get('/api/purchase-order',{params:{status:2,size:500}})).data.records;
+  receiptItems.value=[];
+  Object.assign(form, { purchaseOrderId:null, supplierId: null, items: [], reason: '' });
+  selectedPartId.value = null; selectedQty.value = 1;
   dialogVisible.value = true;
 }
 
 function addItem() {
   if (!selectedPartId.value) return;
-  const p = partList.value.find(x => x.id === selectedPartId.value);
-  const price = selectedPrice.value || p?.purchasePrice || 0;
+  const price = Number(receiptItems.value.find(p=>p.partId===selectedPartId.value)?.unitPrice ?? 0);
   form.items.push({ partId: selectedPartId.value, qty: selectedQty.value, unitPrice: price, totalPrice: price * selectedQty.value });
-  selectedPartId.value = null; selectedQty.value = 1; selectedPrice.value = 0;
+  selectedPartId.value = null; selectedQty.value = 1;
 }
 
 async function handleSave() {

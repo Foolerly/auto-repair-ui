@@ -25,15 +25,24 @@
       <el-table-column prop="createTime" label="创建时间" width="170" />
       <el-table-column label="操作" width="200" fixed="right">
         <template #default="{row}">
-          <el-button v-if="row.status===0" size="small" type="success" @click="handleStatus(row.id,1)">转采购</el-button>
+          <el-button v-if="row.status===0" size="small" type="success" @click="openTransfer(row.id)">转采购</el-button>
           <el-button v-if="row.status===0" size="small" type="warning" @click="handleStatus(row.id,2)">拒绝</el-button>
-          <el-button size="small" type="danger" @click="handleDelete(row.id)">删除</el-button>
+          <el-button v-if="row.status!==1" size="small" type="danger" @click="handleDelete(row.id)">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
     <el-pagination style="margin-top:16px" background layout="total,prev,pager,next"
       :total="total" v-model:page-size="search.size" v-model:current-page="search.page" @change="fetchData" />
 
+    <el-dialog title="转为采购订单" v-model="transfer" width="420px">
+      <el-select v-model="supplierId" filterable placeholder="选择供应商">
+        <el-option v-for="s in suppliers" :key="s.id" :label="s.supplierName" :value="s.id" />
+      </el-select>
+      <p>系统将按申请数量和当前进价生成待审核采购单，可在采购订单中核对单价。</p>
+      <template #footer><el-button @click="transfer=false">取消</el-button>
+        <el-button type="primary" :disabled="!supplierId" @click="handleStatus(requestId,1)">生成采购单</el-button>
+      </template>
+    </el-dialog>
     <el-dialog title="新增采购申请" v-model="dialogVisible" width="480px">
       <el-form :model="form" label-width="70px">
         <el-form-item label="配件" required>
@@ -91,9 +100,20 @@ async function handleSave() {
   fetchData();
 }
 
+const transfer=ref(false);
+const supplierId=ref<number>();
+const requestId=ref(0);
+const suppliers=ref<any[]>([]);
+async function openTransfer(id:number) {
+  requestId.value=id;
+  supplierId.value=undefined;
+  suppliers.value=(await request.get('/api/supplier/all')).data;
+  transfer.value=true;
+}
 async function handleStatus(id: number, status: number) {
-  await request.put(`/api/purchase-request/${id}/status?status=${status}`);
-  ElMessage.success(status === 1 ? '已转采购' : '已拒绝');
+  const res=await request.put('/api/purchase-request/'+id+'/status',null,{params:{status,supplierId:status===1?supplierId.value:undefined}});
+  transfer.value=false;
+  ElMessage.success(status === 1 ? '已生成待审核采购单 '+res.data : '已拒绝');
   fetchData();
 }
 

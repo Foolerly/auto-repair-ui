@@ -27,7 +27,7 @@
       <el-form :inline="true" :model="search">
         <el-form-item><el-input v-model="search.keyword" placeholder="配件名称/规格" clearable @keyup.enter="fetchData" /></el-form-item>
         <el-form-item><el-button type="primary" @click="fetchData">搜索</el-button></el-form-item>
-        <el-form-item><el-button type="success" @click="openDialog()">新增配件</el-button></el-form-item>
+        <el-form-item v-if="canManage"><el-button type="success" @click="openDialog()">新增配件</el-button></el-form-item>
         <el-form-item><el-button type="warning" plain @click="fetchLowStock">库存预警</el-button></el-form-item>
       </el-form>
 
@@ -54,8 +54,8 @@
         <el-table-column prop="origin" label="产地" width="90" />
         <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
-            <el-button size="small" @click="openDialog(row)">编辑</el-button>
-            <el-button size="small" type="danger" @click="handleDelete(row.id)">删除</el-button>
+            <el-button v-if="canManage" size="small" @click="openDialog(row)">编辑</el-button>
+            <el-button v-if="canManage" size="small" type="danger" @click="handleDelete(row.id)">删除</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -83,7 +83,7 @@
             <el-col :span="6"><el-form-item label="批发价"><el-input-number v-model="form.wholesalePrice" :precision="2" :min="0" style="width:100%" /></el-form-item></el-col>
           </el-row>
           <el-row :gutter="12">
-            <el-col :span="8"><el-form-item label="库存"><el-input-number v-model="form.stockQty" :min="0" style="width:100%" /></el-form-item></el-col>
+            <el-col :span="8"><el-form-item label="当前库存"><el-input-number v-model="form.stockQty" disabled :min="0" style="width:100%" /></el-form-item></el-col>
             <el-col :span="8"><el-form-item label="预警值"><el-input-number v-model="form.minStockQty" :min="0" style="width:100%" /></el-form-item></el-col>
             <el-col :span="8"><el-form-item label="单位"><el-input v-model="form.unit" /></el-form-item></el-col>
           </el-row>
@@ -108,12 +108,14 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import request from '../../api';
+import { useUserStore } from '../../stores/user';
 
 const search = reactive({ page: 1, size: 10, keyword: '' });
 const tableData = ref<any[]>([]);
 const total = ref(0);
 const loading = ref(false);
 const dialogVisible = ref(false);
+const canManage = useUserStore().hasPermission('purchase:manage');
 const isEdit = ref(false);
 const form = reactive<any>({ partName: '', spec: '', unit: '个', categoryId: null, purchasePrice: 0, salePrice: 0, wholesalePrice: 0, stockQty: 0, minStockQty: 10, origin: '', suitableModels: '', remark: '', vehicleModelIds: [] });
 const modelList = ref<any[]>([]);
@@ -170,7 +172,7 @@ async function openDialog(row?: any) {
       // 忽略
     }
   } else {
-    Object.assign(form, { partName: '', spec: '', unit: '个', categoryId: null, purchasePrice: 0, salePrice: 0, wholesalePrice: 0, stockQty: 0, minStockQty: 10, origin: '', suitableModels: '', remark: '', vehicleModelIds: [] });
+    Object.assign(form, { id:undefined, version:undefined, partName: '', spec: '', unit: '个', categoryId: null, purchasePrice: 0, salePrice: 0, wholesalePrice: 0, stockQty: 0, minStockQty: 10, origin: '', suitableModels: '', remark: '', vehicleModelIds: [] });
   }
   dialogVisible.value = true;
 }

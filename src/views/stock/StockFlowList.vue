@@ -35,7 +35,7 @@ const total = ref(0);
 const loading = ref(false);
 const partMap = ref<any>({});
 
-const types = ['', '采购入库', '领料出库', '退料入库', '采购退货出库', '盘盈', '盘亏', '损耗'];
+const types = ['', '采购入库', '领料出库', '退料入库', '采购退货出库', '盘盈', '盘亏', '损耗', '销售出库'];
 function typeLabel(t: number) { return types[t] || t; }
 function partName(id: number) { return partMap.value[id] || ('配件#' + id); }
 

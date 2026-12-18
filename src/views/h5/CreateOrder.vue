@@ -8,7 +8,7 @@
       <el-card style="max-width:600px;margin:0 auto">
         <el-form :model="form" label-width="100px">
           <el-form-item label="选择车辆">
-            <el-select v-model="selectedPlate" placeholder="请选择车辆" @change="onVehicleChange" style="width:100%">
+            <el-select v-model="selectedVehicleId" placeholder="请选择车辆" style="width:100%">
               <el-option v-for="v in vehicles" :key="v.id" :label="`${v.plateNumber} ${v.brand || ''} ${v.model || ''}`" :value="v.id" />
             </el-select>
           </el-form-item>
@@ -38,28 +38,20 @@ const route = useRoute()
 const customer = ref(getCustomer())
 const vehicles = ref<any[]>([])
 const selectedVehicleId = ref<number | null>(null)
-const selectedPlate = ref('')
 const loading = ref(false)
 const form = ref({ faultDescription: '', remark: '' })
 
 onMounted(async () => {
-  if (route.query.vehicleId) {
-    selectedVehicleId.value = Number(route.query.vehicleId)
-    selectedPlate.value = String(route.query.plateNumber || '')
-  }
   try {
     const res = await getVehicles(customer.value.customerId)
     vehicles.value = res.data || []
+    const id = Number(route.query.vehicleId)
+    if (vehicles.value.some(v => v.id === id)) selectedVehicleId.value = id
   } catch { /* ignore */ }
 })
 
-const onVehicleChange = (id: number) => {
-  const v = vehicles.value.find((x: any) => x.id === id)
-  if (v) selectedPlate.value = v.plateNumber
-}
-
 const handleSubmit = async () => {
-  if (!selectedVehicleId.value) { ElMessage.warning('请选择车辆'); return }
+  if (!vehicles.value.some(v => v.id === selectedVehicleId.value)) { ElMessage.warning('请选择车辆'); return }
   if (!form.value.faultDescription) { ElMessage.warning('请输入故障描述'); return }
   loading.value = true
   try {

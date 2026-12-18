@@ -28,8 +28,8 @@
             <el-menu-item v-if="can('part:category')" index="/part-category">配件分类</el-menu-item>
             <el-menu-item v-if="can('part:info')" index="/part">配件库存</el-menu-item>
             <el-menu-item v-if="can('part:info')" index="/vehicle-model">车型管理</el-menu-item>
-            <el-menu-item v-if="can('part:info')" index="/stock-check">库存盘点</el-menu-item>
-            <el-menu-item v-if="can('part:info')" index="/part-scrap">配件损耗</el-menu-item>
+            <el-menu-item v-if="can('purchase:manage')" index="/stock-check">库存盘点</el-menu-item>
+            <el-menu-item v-if="can('purchase:manage')" index="/part-scrap">配件损耗</el-menu-item>
             <el-menu-item v-if="can('part:info')" index="/stock-flow">库存流水</el-menu-item>
           </el-sub-menu>
           <el-sub-menu v-if="showPurchase" index="purchase">

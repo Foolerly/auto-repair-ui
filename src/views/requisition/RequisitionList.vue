@@ -25,7 +25,7 @@
           <el-button size="small" @click="openDetail(row)">明细</el-button>
           <el-button v-if="row.status===0" size="small" type="success" @click="handleOut(row.id)">出库</el-button>
           <el-button v-if="row.status===1" size="small" type="warning" @click="handleReturn(row.id)">退料</el-button>
-          <el-button size="small" type="danger" @click="handleDelete(row.id)">删除</el-button>
+          <el-button v-if="row.status===0" size="small" type="danger" @click="handleDelete(row.id)">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -34,8 +34,13 @@
 
     <el-dialog title="新增领料单" v-model="dialogVisible" width="700px">
       <el-form label-width="70px">
+        <el-form-item label="维修工单" required>
+          <el-select v-model="form.workOrderId" filterable placeholder="选择维修中的工单" @change="selectOrder">
+            <el-option v-for="o in orders" :key="o.id" :label="o.orderNo+' · '+o.faultDescription" :value="o.id" />
+          </el-select>
+        </el-form-item>
         <el-row :gutter="8" style="margin-bottom:8px">
-          <el-col :span="6"><el-select v-model="selectedPartId" placeholder="选择配件" filterable><el-option v-for="p in partList" :key="p.id" :label="p.partName" :value="p.id" /></el-select></el-col>
+          <el-col :span="6"><el-select v-model="selectedPartId" placeholder="选择配件" filterable><el-option v-for="p in options" :key="p.id" :label="p.partName" :value="p.id" /></el-select></el-col>
           <el-col :span="6"><el-select v-model="selectedModelId" placeholder="车型(可空)" clearable filterable><el-option v-for="m in models" :key="m.id" :label="modelLabel(m)" :value="m.id" /></el-select></el-col>
           <el-col :span="4"><el-input-number v-model="selectedQty" :min="1" /></el-col>
           <el-col :span="4"><el-button type="primary" @click="addItem">添加</el-button></el-col>
@@ -103,8 +108,21 @@ async function fetchData() {
   loading.value = false;
 }
 
-function openDialog() {
-  Object.assign(form, { items: [], remark: '' });
+const orders=ref<any[]>([]);
+const options=ref<any[]>([]);
+async function selectOrder(id:number) {
+  selectedPartId.value=null;
+  form.items=[];
+  options.value=[];
+  const {data}=await request.get('/api/work-order/'+id);
+  if (id!==form.workOrderId) return;
+  options.value=partList.value.filter(p=>data.parts?.some((line:any)=>line.partId===p.id));
+  if(!options.value.length) ElMessage.info('该工单未登记领用配件');
+}
+async function openDialog() {
+  orders.value=(await request.get('/api/work-order',{params:{status:4,size:500}})).data.records;
+  options.value=[];
+  Object.assign(form, { workOrderId:null, items: [], remark: '' });
   selectedPartId.value = null; selectedModelId.value = null; selectedQty.value = 1;
   dialogVisible.value = true;
 }

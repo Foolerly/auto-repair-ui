@@ -47,7 +47,23 @@
           <strong>配件订单</strong>
           <em>我的购买记录</em>
         </div>
+        <button type="button" class="home-action" @click="nameInput=customer.name; editing=true">
+          <span class="home-action-icon amber"><el-icon :size="22"><User /></el-icon></span>
+          <strong>个人中心</strong>
+          <em>查看与编辑资料</em>
+        </button>
       </div>
+      <el-dialog v-model="editing" title="个人中心" width="min(90%,420px)">
+        <el-form label-width="76px">
+          <el-form-item label="姓名"><el-input v-model="nameInput" maxlength="50" /></el-form-item>
+          <el-form-item label="手机号">{{customer?.phone}}</el-form-item>
+          <el-form-item label="会员等级">{{memberLevel}}</el-form-item>
+        </el-form>
+        <template #footer>
+          <el-button @click="logout">退出登录</el-button>
+          <el-button type="primary" @click="saveProfile">保存资料</el-button>
+        </template>
+      </el-dialog>
 
       <section class="home-section">
         <div class="home-section-head">
@@ -78,7 +94,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { clearCustomer, getCustomer, getMyOrders } from '../../api';
+import { ElMessage } from 'element-plus';
+import { clearCustomer, getCustomer, getMyOrders, setCustomer, updateProfile } from '../../api';
 
 const router = useRouter();
 const customer = ref(getCustomer());
@@ -91,6 +108,17 @@ const initial = computed(() => String(customer.value?.name || '车').charAt(0));
 const memberLevel = computed(() => memberMap[customer.value?.memberLevel] || '普通会员');
 const statusTag = (s: number) => statusMap[s] || '未知';
 const formatTime = (t: string) => (t ? new Date(t).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-');
+
+const editing = ref(false);
+const nameInput = ref('');
+async function saveProfile() {
+  if (!nameInput.value.trim()) return ElMessage.warning('请输入姓名');
+  const {data} = await updateProfile(nameInput.value.trim());
+  customer.value = {...customer.value, name: data.name};
+  setCustomer(customer.value);
+  editing.value=false;
+  ElMessage.success('资料已更新');
+}
 
 const logout = () => {
   clearCustomer();
@@ -157,6 +185,9 @@ onMounted(async () => {
   margin: 14px 14px 0;
 }
 .home-action {
+  min-width: 0;
+  font: inherit;
+  color: inherit;
   flex: 1;
   display: flex;
   flex-direction: column;

@@ -4,13 +4,13 @@
       <header class="h5-header">
         <button class="h5-back" @click="$router.back()"><el-icon><ArrowLeft /></el-icon>返回</button>
         <span class="h5-header-title">我的车辆</span>
-        <button class="h5-btn-icon" @click="showAdd = true"><el-icon :size="17"><Plus /></el-icon></button>
+        <button class="h5-btn-icon" @click="openForm()"><el-icon :size="17"><Plus /></el-icon></button>
       </header>
 
       <div v-if="loading" class="auto-empty">加载中...</div>
       <div v-else-if="vehicles.length === 0" class="auto-empty">
         <p>还没有车辆档案</p>
-        <el-button type="primary" round @click="showAdd = true">添加第一辆车</el-button>
+        <el-button type="primary" round @click="openForm()">添加第一辆车</el-button>
       </div>
       <div v-else class="vehicle-list">
         <div class="vehicle-item" v-for="v in vehicles" :key="v.id">
@@ -21,11 +21,15 @@
               <span>里程 {{ v.mileage != null ? v.mileage + ' km' : '未记录' }}</span>
             </div>
           </div>
-          <el-button type="primary" plain size="small" @click="selectVehicle(v)">预约维修</el-button>
+          <div class="vehicle-actions">
+            <el-button text type="danger" size="small" @click="remove(v)">删除</el-button>
+            <el-button size="small" @click="openForm(v)">编辑</el-button>
+            <el-button type="primary" plain size="small" @click="selectVehicle(v)">预约维修</el-button>
+          </div>
         </div>
       </div>
 
-      <el-dialog v-model="showAdd" title="添加车辆" width="90%">
+      <el-dialog v-model="showAdd" :title="editingId ? '编辑车辆' : '添加车辆'" width="90%">
         <el-form :model="form" label-width="82px">
           <el-form-item label="车牌号"><el-input v-model="form.plateNumber" placeholder="如 京A12345" /></el-form-item>
           <el-form-item label="品牌"><el-input v-model="form.brand" /></el-form-item>
@@ -44,8 +48,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
-import { addVehicle, getCustomer, getVehicles } from '../../api';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import { updateVehicle, deleteVehicle, addVehicle, getCustomer, getVehicles } from '../../api';
 
 const router = useRouter();
 const customer = ref(getCustomer());
@@ -68,6 +72,18 @@ const refresh = async () => {
   }
 };
 
+const editingId = ref<number>();
+function openForm(car?:any) {
+  editingId.value=car?.id;
+  form.value={plateNumber:car?.plateNumber ?? '', brand:car?.brand ?? '', model:car?.model ?? '', mileage:car?.mileage ?? 0};
+  showAdd.value=true;
+}
+async function remove(car:any) {
+  const ok=await ElMessageBox.confirm('确认删除车辆 '+car.plateNumber+'？已有工单的车辆会保留。','删除车辆',{type:'warning'}).catch(()=>false);
+  if (!ok) return;
+  await deleteVehicle(car.id);
+  await refresh();
+}
 const selectVehicle = (v: any) => {
   router.push({ path: '/h5/create-order', query: { vehicleId: v.id, plateNumber: v.plateNumber } });
 };
@@ -79,8 +95,9 @@ const handleAdd = async () => {
   }
   saving.value = true;
   try {
-    await addVehicle({ ...form.value, customerId: customer.value.customerId });
-    ElMessage.success('添加成功');
+    if (editingId.value) await updateVehicle({...form.value, id:editingId.value});
+    else await addVehicle({ ...form.value, customerId: customer.value.customerId });
+    ElMessage.success('车辆已保存');
     showAdd.value = false;
     form.value = { plateNumber: '', brand: '', model: '', mileage: 0 };
     await refresh();
@@ -108,9 +125,10 @@ onMounted(refresh);
 .auto-empty p { margin-bottom: 16px; }
 
 .vehicle-list { padding: 14px; }
+.vehicle-actions { display:flex; justify-content:flex-end }
 .vehicle-item {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   justify-content: space-between;
   gap: 12px;
   padding: 16px;

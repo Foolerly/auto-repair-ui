@@ -39,7 +39,7 @@
           </el-table>
         </div>
 
-        <div v-if="quote && quote.quoteStatus === 0" style="margin-top:16px">
+        <div v-if="order.workOrderStatus === 2 && quote?.quoteStatus === 0" style="margin-top:16px">
           <el-alert title="您有一份待确认的报价单" type="warning" show-icon :closable="false" />
           <el-button type="warning" style="margin-top:8px" @click="$router.push(`/h5/quote/${order.id}`)">查看报价</el-button>
         </div>
@@ -69,7 +69,7 @@ const quote = ref<any>(null)
 const statusMap: Record<number, string> = { 0:'待诊断', 1:'诊断中', 2:'待确认', 3:'待维修', 4:'维修中', 5:'待结算', 6:'已完成', 7:'已取消' }
 const statusTag = (s: number) => statusMap[s] || '未知'
 const formatTime = (t: string) => t ? new Date(t).toLocaleString('zh-CN') : '-'
-const activeStep = computed(() => order.value?.workOrderStatus === 7 ? -1 : (order.value?.workOrderStatus || 0))
+const activeStep = computed(() => [0, 1, 2, 3, 3, 4, 6, -1][order.value?.workOrderStatus] ?? 0)
 
 onMounted(async () => {
   try {

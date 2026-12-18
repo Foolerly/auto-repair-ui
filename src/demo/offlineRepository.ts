@@ -340,6 +340,31 @@ export class OfflineDemoRepository {
     return success(clone(this.state.customer), '注册成功');
   }
 
+  async updateProfile(name: string) {
+    if (!name.trim() || name.trim().length > 50) throw new Error('请填写 1 至 50 字的姓名');
+    this.state.customer.name = name.trim();
+    this.persist();
+    return success({name:this.state.customer.name});
+  }
+
+  async updateVehicle(data: DemoVehicle) {
+    const vehicle = this.state.vehicles.find(v=>v.id===data.id && v.customerId===this.state.customer.customerId);
+    if (!vehicle) throw new Error('未找到车辆');
+    const plateNumber=data.plateNumber.trim();
+    if (!plateNumber || data.mileage<0) throw new Error('请检查车牌和里程');
+    if (this.state.vehicles.some(v=>v.id!==data.id && v.plateNumber===plateNumber)) throw new Error('该车牌号已存在');
+    Object.assign(vehicle, {plateNumber,brand:data.brand,model:data.model,mileage:data.mileage});
+    this.persist();
+    return success(clone(vehicle));
+  }
+
+  async deleteVehicle(id: number) {
+    if (this.state.workOrders.some(o=>o.vehicleId===id)) throw new Error('车辆已有工单，不能删除');
+    this.state.vehicles=this.state.vehicles.filter(v=>v.id!==id || v.customerId!==this.state.customer.customerId);
+    this.persist();
+    return success(null);
+  }
+
   async getVehicles(customerId: number) {
     return success(
       clone(this.state.vehicles.filter(vehicle => vehicle.customerId === customerId)),

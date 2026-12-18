@@ -20,6 +20,19 @@ class MemoryStorage implements DemoStorage {
 const fixedNow = () => new Date('2026-11-28T08:00:00.000Z');
 
 describe('OfflineDemoRepository', () => {
+  it('keeps profile and vehicle edits while retaining vehicles with history', async () => {
+    const storage = new MemoryStorage();
+    const repository = new OfflineDemoRepository(storage, fixedNow);
+    expect(typeof repository.updateProfile).toBe('function');
+    await repository.updateProfile('车主甲');
+    const car = (await repository.getVehicles(1)).data[0]!;
+    await repository.updateVehicle({...car, mileage: 4321});
+    await expect(repository.deleteVehicle(car.id)).rejects.toThrow('工单');
+    const next = new OfflineDemoRepository(storage, fixedNow);
+    expect((await next.getVehicles(1)).data[0]?.mileage).toBe(4321);
+    expect((await next.clientLogin({phone:'13900000001',password:'123456'})).data.name).toBe('车主甲');
+  });
+
   it('logs in with the offline demo account', async () => {
     const repository = new OfflineDemoRepository(new MemoryStorage(), fixedNow);
 
