@@ -18,15 +18,16 @@
     <el-dialog :title="isEdit?'编辑角色':'新增角色'" v-model="dialogVisible" width="480px">
       <el-form :model="form" label-width="80px">
         <el-form-item label="名称" required><el-input v-model="form.roleName" /></el-form-item>
-        <el-form-item label="编码" required><el-input v-model="form.roleCode" /></el-form-item>
+        <el-form-item label="编码" required><el-input v-model="form.roleCode" :disabled="isEdit && form.roleCode === 'ROLE_BOSS'" /></el-form-item>
         <el-form-item label="描述"><el-input v-model="form.description" /></el-form-item>
         <el-form-item label="权限">
-          <el-tree
+          <span v-if="form.roleCode === 'ROLE_BOSS'">经营报表（只读）· 含库存预警和员工业务统计</span>
+          <el-tree v-else
             ref="permTreeRef"
             :data="permTree"
             show-checkbox
             node-key="id"
-            :props="{ label: 'permName', children: 'children' }"
+            :props="{ label: 'permName', children: 'children', disabled: (node: any) => node.permCode === 'part:category' && form.roleCode !== 'ROLE_ADMIN' }"
             style="max-height:280px;overflow:auto;width:100%"
           />
         </el-form-item>
@@ -90,7 +91,7 @@ async function handleSave() {
     const res = await request.post('/api/role', { ...form });
     roleId = res.data;
   }
-  if (roleId != null) {
+  if (roleId != null && form.roleCode !== 'ROLE_BOSS') {
     const checked = permTreeRef.value?.getCheckedKeys() || [];
     const half = permTreeRef.value?.getHalfCheckedKeys() || [];
     await request.post('/api/role-permission', { roleId, permIds: [...checked, ...half] });

@@ -12,13 +12,13 @@
       <div class="app-menu-wrap">
         <el-menu ref="menuRef" :default-active="route.path" router unique-opened class="app-menu" background-color="transparent" text-color="#9aa7b1" active-text-color="#ffffff">
           <div class="app-menu-group">总览</div>
-          <el-menu-item index="/dashboard"><el-icon><Odometer /></el-icon><span>工作台</span></el-menu-item>
+          <el-menu-item index="/dashboard"><el-icon><Odometer /></el-icon><span>{{ userStore.hasRole('ROLE_BOSS') && !userStore.hasRole('ROLE_ADMIN') ? '经营看板' : '工作台' }}</span></el-menu-item>
 
           <div class="app-menu-group" v-if="showBusiness">业务中心</div>
           <el-menu-item v-if="can('customer:manage')" index="/customer"><el-icon><UserFilled /></el-icon><span>客户管理</span></el-menu-item>
           <el-menu-item v-if="can('vehicle:manage')" index="/vehicle"><el-icon><Van /></el-icon><span>车辆管理</span></el-menu-item>
           <el-menu-item v-if="can('workorder:manage')" index="/work-order"><el-icon><Document /></el-icon><span>维修工单</span></el-menu-item>
-          <el-menu-item v-if="can('workorder:manage')" index="/requisition"><el-icon><TakeawayBox /></el-icon><span>领料管理</span></el-menu-item>
+          <el-menu-item v-if="can('workorder:issue')" index="/requisition"><el-icon><TakeawayBox /></el-icon><span>领料管理</span></el-menu-item>
           <el-menu-item v-if="can('payment:manage')" index="/payment"><el-icon><Money /></el-icon><span>收款管理</span></el-menu-item>
           <el-menu-item v-if="can('sales:manage')" index="/sales-order"><el-icon><ShoppingBag /></el-icon><span>配件销售</span></el-menu-item>
 
@@ -27,7 +27,7 @@
             <template #title><el-icon><Box /></el-icon><span>配件管理</span></template>
             <el-menu-item v-if="can('part:category')" index="/part-category">配件分类</el-menu-item>
             <el-menu-item v-if="can('part:info')" index="/part">配件库存</el-menu-item>
-            <el-menu-item v-if="can('part:info')" index="/vehicle-model">车型管理</el-menu-item>
+            <el-menu-item v-if="can('model:manage')" index="/vehicle-model">车型管理</el-menu-item>
             <el-menu-item v-if="can('purchase:manage')" index="/stock-check">库存盘点</el-menu-item>
             <el-menu-item v-if="can('purchase:manage')" index="/part-scrap">配件损耗</el-menu-item>
             <el-menu-item v-if="can('part:info')" index="/stock-flow">库存流水</el-menu-item>
@@ -112,7 +112,8 @@ const PAGE_TITLES: Record<string, string> = {
   '/part-scrap': '配件损耗',
 };
 
-const pageTitle = computed(() => PAGE_TITLES[route.path] || '工作台');
+const pageTitle = computed(() => route.path === '/dashboard' && userStore.hasRole('ROLE_BOSS') && !userStore.hasRole('ROLE_ADMIN')
+  ? '经营看板' : PAGE_TITLES[route.path] || '工作台');
 const menuRef = ref();
 const can = (code: string) => userStore.hasPermission(code);
 const showBusiness = computed(() =>

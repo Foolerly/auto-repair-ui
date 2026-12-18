@@ -1,4 +1,5 @@
 import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router';
+import { canAccess } from '../access';
 import { ElMessage } from 'element-plus';
 
 const offlineDemo = import.meta.env.VITE_DEMO_MODE === 'offline';
@@ -7,12 +8,12 @@ const ROUTE_PERMISSIONS: Record<string, string> = {
   '/customer': 'customer:manage',
   '/vehicle': 'vehicle:manage',
   '/work-order': 'workorder:manage',
-  '/requisition': 'workorder:manage',
+  '/requisition': 'workorder:issue',
   '/payment': 'payment:manage',
   '/sales-order': 'sales:manage',
   '/part-category': 'part:category',
   '/part': 'part:info',
-  '/vehicle-model': 'part:info',
+  '/vehicle-model': 'model:manage',
   '/stock-check': 'purchase:manage',
   '/part-scrap': 'purchase:manage',
   '/stock-flow': 'part:info',
@@ -129,8 +130,8 @@ router.beforeEach((to, _from, next) => {
     return;
   }
 
-  const required = ROUTE_PERMISSIONS[to.path];
-  if (required && !roles.includes('ROLE_ADMIN') && !permissions.includes(required)) {
+  const required = ROUTE_PERMISSIONS[to.matched.at(-1)?.path || to.path];
+  if (!canAccess(roles, permissions, required)) {
     ElMessage.warning('没有访问该页面的权限');
     next('/dashboard');
     return;

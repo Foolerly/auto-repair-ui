@@ -26,7 +26,7 @@
       <el-table-column prop="totalAmount" label="总金额" width="90" />
       <el-table-column label="操作" width="350" fixed="right">
         <template #default="{row}">
-          <el-button v-if="row.workOrderStatus<5" size="small" @click="openDialog(row)">{{row.workOrderStatus>=2 ? '维修记录' : '编辑'}}</el-button>
+          <el-button v-if="row.workOrderStatus<5 && (!isTech || row.technicianId === user.userInfo?.id)" size="small" @click="openDialog(row)">{{row.workOrderStatus>=2 ? (canRepair ? '维修记录' : '查看记录') : '编辑'}}</el-button>
           <el-button size="small" v-if="row.workOrderStatus<=1 && (isTech || manager)" type="success" @click="diagnose(row)">{{row.workOrderStatus===0 ? '接单诊断' : '修改诊断'}}</el-button>
           <el-button size="small" v-if="row.workOrderStatus===1 && !isTech" type="warning" @click="openQuoteDialog(row)">创建报价</el-button>
           <el-tag v-if="row.workOrderStatus===2" style="margin-left:8px">等待客户确认</el-tag>
@@ -61,7 +61,7 @@
             </el-select></el-form-item></el-col>
         </el-row>
         <el-form-item label="故障描述"><el-input v-model="form.faultDescription" :disabled="locked" type="textarea" :rows="2" /></el-form-item>
-        <el-form-item label="维修内容"><el-input v-model="form.repairContent" type="textarea" :rows="2" /></el-form-item>
+        <el-form-item v-if="isEdit" label="维修内容"><el-input v-model="form.repairContent" :disabled="!canRepair" type="textarea" :rows="2" /></el-form-item>
         <el-row :gutter="12">
           <el-col :span="8"><el-form-item label="工时费"><el-input-number v-model="form.laborFee" :min="0" :disabled="locked" :precision="2" /></el-form-item></el-col>
           <el-col :span="8"><el-form-item label="总金额"><el-input-number :model-value="computedTotal" :precision="2" disabled /></el-form-item></el-col>
@@ -71,7 +71,7 @@
             </el-select>
           </el-form-item></el-col>
         </el-row>
-        <el-form-item label="备注"><el-input v-model="form.remark" /></el-form-item>
+        <el-form-item label="备注"><el-input v-model="form.remark" :disabled="locked && !canRepair" /></el-form-item>
 
         <el-divider>领用配件</el-divider>
         <el-form-item v-if="form.vehicleId" label="车型核对">
@@ -105,7 +105,7 @@
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible=false">取消</el-button>
-        <el-button type="primary" @click="handleSave">保存</el-button>
+        <el-button v-if="!locked || canRepair" type="primary" @click="handleSave">保存</el-button>
       </template>
     </el-dialog>
 
@@ -133,7 +133,8 @@ import request from '../../api';
 import { useUserStore } from '../../stores/user';
 import { modelLabel, carLabel, fitFirst, fitLabel, matchCar } from '../../fitment';
 const user = useUserStore();
-const manager = user.hasRole('ROLE_ADMIN') || user.hasRole('ROLE_BOSS');
+const manager = user.hasRole('ROLE_ADMIN');
+const canRepair = manager || user.hasRole('ROLE_TECHNICIAN');
 const isTech = user.hasRole('ROLE_TECHNICIAN') && !manager && !user.hasRole('ROLE_RECEPTION');
 const mine = ref(false);
 const customers = ref<any[]>([]);
@@ -159,7 +160,7 @@ const selectedPartQty = ref(1);
 const quoteDialogVisible = ref(false);
 const quoteForm = reactive<any>({ workOrderId: null, laborFee: 0, partsFee: 0, totalAmount: 0, remark: '' });
 
-const locked = computed(() => form.workOrderStatus >= 2);
+const locked = computed(() => isTech || form.workOrderStatus >= 2);
 const computedTotal = computed(() => Number(form.laborFee || 0) + form.parts.reduce((sum:number,p:PartItem)=>sum+Number(p.totalPrice),0));
 
 async function diagnose(row: any) {
@@ -275,10 +276,10 @@ async function handleSave() {
     return;
   }
   if (locked.value) await request.put('/api/work-order', {id:form.id, repairContent:form.repairContent, remark:form.remark});
-  else if (isEdit.value) await request.put('/api/work-order', { ...form });
+  else if (isEdit.value) await request.put('/api/work-order', { ...form, repairContent: canRepair ? form.repairContent : undefined });
   else {
-    const {customerId,vehicleId,technicianId,faultDescription,repairContent,laborFee,remark,parts}=form;
-    await request.post('/api/work-order', {customerId,vehicleId,technicianId,faultDescription,repairContent,laborFee,remark,parts});
+    const {customerId,vehicleId,technicianId,faultDescription,laborFee,remark,parts}=form;
+    await request.post('/api/work-order', {customerId,vehicleId,technicianId,faultDescription,laborFee,remark,parts});
   }
   ElMessage.success(isEdit.value ? '修改成功' : '新增成功');
   dialogVisible.value = false;

@@ -1,3 +1,4 @@
+import { canAccess } from '../access';
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 
@@ -39,9 +40,7 @@ export const useUserStore = defineStore('user', () => {
   }
 
   function hasPermission(code?: string) {
-    if (!code) return true;
-    if (hasRole('ROLE_ADMIN')) return true;
-    return permissions.value.includes(code);
+    return canAccess(roles.value, permissions.value, code);
   }
 
   return { token, userInfo, roles, permissions, login, logout, hasRole, hasPermission };

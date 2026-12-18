@@ -3,6 +3,7 @@
     <div class="dash-head">
       <div>
         <h2>{{ greeting }}，{{ displayName }}</h2>
+        <p v-if="role === 'boss'" class="read-note">经营看板 · 只读查看</p>
         <p class="dash-sub">
           <el-tag size="small" effect="plain">{{ roleLabel }}</el-tag>
           <span class="dash-date">{{ today }}</span>
@@ -75,7 +76,7 @@
       :data="lowStock"
       border
       v-loading="loading"
-      empty-text="库存充足，暂无预警"
+      :empty-text="role === 'boss' && !report ? '预警数据暂时无法加载' : '库存充足，暂无预警'"
     >
       <el-table-column prop="id" label="ID" width="70" />
       <el-table-column prop="partName" label="配件名称" min-width="180" />
@@ -87,7 +88,7 @@
           <el-tag type="danger" effect="light">库存不足</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="110">
+      <el-table-column v-if="role !== 'boss'" label="操作" width="110">
         <template #default>
           <el-button size="small" @click="$router.push(role === 'purchaser' ? '/purchase-catalog' : '/part')">去处理</el-button>
         </template>
@@ -229,6 +230,7 @@ const quickLinks = computed(() => {
     supplier: { label: '供应商管理', desc: '供应商档案', path: '/supplier', icon: markRaw(UserFilled) },
     purchaseCatalog: { label: '配件采购', desc: '选购与下单', path: '/purchase-catalog', icon: markRaw(ShoppingCart) },
   };
+  if (role.value === 'boss') return [];
   if (role.value === 'reception') return [common.workOrder, common.customer, common.vehicle, common.payment];
   if (role.value === 'technician') return [common.workOrder, common.requisition, common.part, common.stockFlow];
   if (role.value === 'purchaser') return [common.purchaseRequest, common.purchaseOrder, common.supplier, common.purchaseCatalog];
@@ -288,6 +290,7 @@ async function loadDashboard() {
         const res = await request.get('/api/dashboard/stats', {params:{month:selectedMonth}});
         if (selectedMonth !== month.value) return;
         report.value = res.data;
+        lowStock.value = res.data.lowStock || [];
         const data = res.data;
         cards.value[0].count = data.customerCount ?? '-';
         cards.value[1].count = data.workOrderCount ?? '-';
@@ -296,7 +299,7 @@ async function loadDashboard() {
       } catch {
         // 保留占位值
       }
-      await loadLowStock();
+      if (role.value === 'admin' && !report.value) await loadLowStock();
       detailType.value = 'lowStock';
     } else if (role.value === 'reception') {
       cards.value = [
@@ -381,6 +384,7 @@ onMounted(loadDashboard);
 </script>
 
 <style scoped>
+.read-note { color: var(--brand-dark); font-size: 13px; margin-top: 6px; }
 .dash-head {
   display: flex;
   align-items: flex-start;
