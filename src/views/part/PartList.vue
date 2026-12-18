@@ -25,10 +25,15 @@
 
     <section class="part-content">
       <el-form :inline="true" :model="search">
-        <el-form-item><el-input v-model="search.keyword" placeholder="配件名称/规格" clearable @keyup.enter="fetchData" /></el-form-item>
-        <el-form-item><el-button type="primary" @click="fetchData">搜索</el-button></el-form-item>
+        <el-form-item><el-input v-model="search.keyword" placeholder="配件名称/规格" clearable @keyup.enter="applySearch" /></el-form-item>
+        <el-form-item>
+          <el-select v-model="search.modelId" placeholder="全部车型" clearable filterable style="width:230px" @change="applySearch">
+            <el-option v-for="m in modelList" :key="m.id" :value="m.id" :label="modelLabel(m)" />
+          </el-select>
+        </el-form-item>
+        <el-form-item><el-button type="primary" @click="applySearch">搜索</el-button></el-form-item>
         <el-form-item v-if="canManage"><el-button type="success" @click="openDialog()">新增配件</el-button></el-form-item>
-        <el-form-item><el-button type="warning" plain @click="fetchLowStock">库存预警</el-button></el-form-item>
+        <el-form-item><el-button type="warning" :plain="!search.lowStock" @click="search.lowStock = !search.lowStock; applySearch()">库存预警</el-button></el-form-item>
       </el-form>
 
       <el-table :data="tableData" border stripe v-loading="loading">
@@ -39,6 +44,9 @@
               <PartPhoto :name="row.partName" :image="row.image" />{{ row.partName }}
             </button>
           </template>
+        </el-table-column>
+        <el-table-column label="适配车型" min-width="195" show-overflow-tooltip>
+          <template #default="{ row }">{{ fitNames(row, modelList) }}</template>
         </el-table-column>
         <el-table-column prop="spec" label="规格" width="110" />
         <el-table-column label="分类" width="120">
@@ -106,7 +114,7 @@
           <el-form-item label="产地"><el-input v-model="form.origin" /></el-form-item>
           <el-form-item label="适配车型">
             <el-select v-model="form.vehicleModelIds" multiple filterable placeholder="选择适配车型" style="width:100%">
-              <el-option v-for="m in modelList" :key="m.id" :label="[m.brand, m.series, m.modelYear].filter(Boolean).join(' ')" :value="m.id" />
+              <el-option v-for="m in modelList" :key="m.id" :label="modelLabel(m)" :value="m.id" />
             </el-select>
           </el-form-item>
           <el-form-item label="备注"><el-input v-model="form.remark" /></el-form-item>
@@ -149,7 +157,9 @@ function pickImage() {
   reader.readAsDataURL(file);
 }
 
-const search = reactive({ page: 1, size: 10, keyword: '' });
+import { fitNames, modelLabel } from '../../fitment';
+
+const search = reactive({ modelId: null as number | null, lowStock: false, page: 1, size: 10, keyword: '' });
 const tableData = ref<any[]>([]);
 const total = ref(0);
 const loading = ref(false);
@@ -181,22 +191,20 @@ function selectCategory(id: number | null) {
 
 async function fetchData() {
   loading.value = true;
-  const params: any = { page: search.page, size: search.size, keyword: search.keyword || undefined };
+  const params: any = { ...search, keyword: search.keyword || undefined };
   if (selectedCategory.value != null) params.categoryId = selectedCategory.value;
-  const res = await request.get('/api/part', { params });
-  tableData.value = res.data.records;
-  total.value = res.data.total;
-  loading.value = false;
+  try {
+    const res = await request.get('/api/part', { params });
+    tableData.value = res.data.records;
+    total.value = res.data.total;
+  } finally {
+    loading.value = false;
+  }
 }
 
-async function fetchLowStock() {
-  selectedCategory.value = null;
+function applySearch() {
   search.page = 1;
-  loading.value = true;
-  const res = await request.get('/api/part/low-stock');
-  tableData.value = res.data;
-  total.value = res.data.length;
-  loading.value = false;
+  fetchData();
 }
 
 async function openDialog(row?: any) {
@@ -204,13 +212,7 @@ async function openDialog(row?: any) {
   isEdit.value = !!row;
   if (row) {
     Object.assign(form, row);
-    form.vehicleModelIds = [];
-    try {
-      const res = await request.get(`/api/part/${row.id}`);
-      form.vehicleModelIds = res.data?.vehicleModelIds || [];
-    } catch {
-      // 忽略
-    }
+    form.vehicleModelIds = [...(row.vehicleModelIds || [])];
   } else {
     Object.assign(form, { id:undefined, version:undefined, partName: '', spec: '', unit: '个', categoryId: null, purchasePrice: 0, salePrice: 0, wholesalePrice: 0, stockQty: 0, minStockQty: 10, origin: '', suitableModels: '', remark: '', vehicleModelIds: [] });
   }

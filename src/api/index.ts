@@ -209,6 +209,11 @@ export const createWorkOrderApi = (data: any) =>
   );
 
 // ===== H5 配件商城 =====
+export const getMallModels = () =>
+  h5Request(
+    () => clientRequest.get('/api/client/vehicle-models'),
+    () => getOfflineRepository().getMallModels(),
+  );
 export const getMallParts = (params?: any) =>
   h5Request(
     () => clientRequest.get('/api/client/parts', { params }),

@@ -502,6 +502,13 @@ export class OfflineDemoRepository {
     return success(clone(this.state.categories));
   }
 
+  async getMallModels() {
+    return success([
+      { id: 1, brand: '比亚迪', series: '汉 EV' },
+      { id: 2, brand: '丰田', series: '凯美瑞' },
+    ]);
+  }
+
   async getMallParts(params: { categoryId?: number; keyword?: string } = {}) {
     const keyword = String(params.keyword || '').trim().toLowerCase();
     const parts = this.state.parts.filter(part => {
@@ -513,7 +520,9 @@ export class OfflineDemoRepository {
         part.spec.toLowerCase().includes(keyword);
       return matchesCategory && matchesKeyword;
     });
-    return success(clone(parts));
+    // 仅供离线界面演示，在线数据来自后台关联表。
+    const demoLinks: Record<number, number[]> = { 1: [2], 2: [2], 3: [1], 5: [1, 2] };
+    return success(clone(parts.map(p => ({ ...p, vehicleModelIds: demoLinks[p.id] || [] }))));
   }
 
   async createClientSalesOrder(payload: {

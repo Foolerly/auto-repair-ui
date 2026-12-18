@@ -10,6 +10,19 @@
         </button>
       </header>
 
+      <section class="fit-panel">
+        <el-select v-if="cars.length" v-model="carId" placeholder="选择我的车辆" clearable @change="chooseCar">
+          <el-option v-for="car in cars" :key="car.id" :label="carLabel(car)" :value="car.id" />
+        </el-select>
+        <el-select v-model="modelId" placeholder="选择车型、年款和排量" clearable filterable @change="onlyFit = false">
+          <el-option v-for="m in models" :key="m.id" :label="modelLabel(m)" :value="m.id" />
+        </el-select>
+        <small v-if="carId && !modelId">无法唯一匹配，请手动选择车型</small>
+        <div class="fit-line">
+          <span>{{ modelId ? '请核对年款和排量' : '未选择车型，展示全部' }}</span>
+          <el-checkbox v-model="onlyFit" :disabled="!modelId">仅看适配</el-checkbox>
+        </div>
+      </section>
       <div class="mall-search">
         <el-input v-model="keyword" placeholder="搜索配件名称或规格" clearable :prefix-icon="Search" @change="loadParts" />
       </div>
@@ -20,12 +33,16 @@
 
       <div v-if="loading" class="mall-empty">加载中...</div>
       <div v-else-if="failed" class="mall-empty"><p>配件加载失败</p><el-button @click="loadParts">重新加载</el-button></div>
-      <div v-else-if="parts.length === 0" class="mall-empty">没有找到配件</div>
+      <div v-else-if="visibleParts.length === 0" class="mall-empty">
+        <p>{{ onlyFit ? '未找到已登记适配的配件' : '没有找到配件' }}</p>
+        <el-button v-if="onlyFit" @click="onlyFit = false">取消适配筛选</el-button>
+      </div>
       <div v-else class="mall-list">
-        <div class="mall-item" v-for="p in parts" :key="p.id">
+        <div class="mall-item" v-for="p in visibleParts" :key="p.id">
           <button class="product" @click="selected = p">
             <PartPhoto :name="p.partName" :image="p.image" class="cover" />
             <strong>{{ p.partName }}</strong>
+            <small v-if="modelId" :class="fitLabel(p, modelId) === '适配' ? 'fits' : 'check'">{{ fitLabel(p, modelId) }}</small>
             <small>{{ [p.spec, p.unit].filter(Boolean).join(' · ') }}</small>
           </button>
           <div class="buy">
@@ -43,6 +60,7 @@
           <PartPhoto :name="selected.partName" :image="selected.image" class="zoom" />
           <h3>{{ selected.partName }}</h3>
           <p>{{ selected.spec }} · 库存 {{ selected.stockQty }}{{ selected.unit }}</p>
+          <p class="models">适配车型 · {{ fitNames(selected, models) }}</p>
           <small>图片仅供参考，购买前请核对规格和适配车型</small>
           <div class="buy">
             <b>{{ money(selected.price) }}</b>
@@ -77,20 +95,47 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { computed, ref, onMounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { Search } from '@element-plus/icons-vue';
-import { getMallParts, getMallCategories, createClientSalesOrder } from '../../api';
+import { getMallModels, getCustomer, getVehicles, getMallParts, getMallCategories, createClientSalesOrder } from '../../api';
 import { useMallCartStore } from '../../stores/mallCart';
 
 import PartPhoto from '../../components/PartPhoto.vue';
 import { money } from './money';
 
+import { carLabel, matchCar, fitLabel, fitNames, fitFirst, modelLabel, type Model } from '../../fitment';
+
+const models = ref<Model[]>([]);
+const cars = ref<any[]>([]);
+const carId = ref<number | null>(null);
+const modelId = ref<number | null>(null);
+const onlyFit = ref(false);
+function chooseCar() {
+  modelId.value = matchCar(cars.value.find(c => c.id === carId.value), models.value);
+  onlyFit.value = false;
+}
+async function loadFitment() {
+  const customerId = getCustomer()?.customerId;
+  const [catalog, garage] = await Promise.allSettled([
+    getMallModels(), customerId ? getVehicles(customerId) : Promise.resolve({ data: [] }),
+  ]);
+  if (catalog.status === 'fulfilled') models.value = catalog.value.data || [];
+  if (garage.status === 'fulfilled') cars.value = garage.value.data || [];
+  if (cars.value.length === 1 && !modelId.value) {
+    carId.value = cars.value[0].id;
+    chooseCar();
+  }
+}
+
 const selected = ref<any>(null);
 const router = useRouter();
 const cart = useMallCartStore();
 const parts = ref<any[]>([]);
+const visibleParts = computed(() => onlyFit.value && modelId.value
+  ? parts.value.filter(p => fitLabel(p, modelId.value) === '适配')
+  : fitFirst(parts.value, modelId.value));
 const categories = ref<any[]>([]);
 const categoryId = ref<number | null>(null);
 const keyword = ref(String(useRoute().query.q || ''));
@@ -155,6 +200,7 @@ async function checkout() {
 }
 
 onMounted(async () => {
+  loadFitment();
   try {
     const res: any = await getMallCategories();
     categories.value = res.data || [];
@@ -166,6 +212,11 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.fit-panel { margin: 12px 14px 0; background: white; border-radius: 12px; padding: 12px 12px 4px; display: grid; gap: 6px; }
+.fit-line { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--text-2); }
+.product .fits { color: var(--brand-dark); }
+.product .check { color: #a44a13; }
+.models { margin: 6px 0; max-height: 80px; overflow: auto; }
 .h5-btn-icon { position: relative; }
 .cart-badge {
   position: absolute;

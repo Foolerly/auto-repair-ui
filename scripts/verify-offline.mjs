@@ -55,6 +55,10 @@ try {
       await image.decode();
     }, url);
   }
+  await page.locator('.fit-panel .el-select__wrapper').first().click();
+  await page.getByRole('option', { name: /凯美瑞/ }).click();
+  await page.getByText('仅看适配').click();
+  assert.equal(await page.locator('.product').count(), 3);
   await page.locator('.product').first().click();
   await page.getByRole('button', { name: '加入购物车', exact: true }).click();
   await page.getByRole('button', { name: '购物车', exact: true }).click();

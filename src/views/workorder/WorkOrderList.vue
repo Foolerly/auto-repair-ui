@@ -74,10 +74,16 @@
         <el-form-item label="备注"><el-input v-model="form.remark" /></el-form-item>
 
         <el-divider>领用配件</el-divider>
+        <el-form-item v-if="form.vehicleId" label="车型核对">
+          <span>{{ carLabel(currentCar) }}</span>
+          <el-select v-model="modelId" style="width:250px;margin-left:8px" placeholder="请选择车型、年款和排量" filterable clearable>
+            <el-option v-for="m in models" :key="m.id" :value="m.id" :label="modelLabel(m)" />
+          </el-select>
+        </el-form-item>
         <el-row v-if="!locked" :gutter="8" style="margin-bottom:8px">
           <el-col :span="10">
             <el-select v-model="selectedPartId" placeholder="选择配件" filterable @change="onPartChange">
-              <el-option v-for="p in partList" :key="p.id" :label="p.partName + ' (库存:' + p.stockQty + ')'" :value="p.id" />
+              <el-option v-for="p in fitFirst(partList, modelId)" :key="p.id" :label="p.partName + ' · ' + fitLabel(p, modelId) + ' (库存:' + p.stockQty + ')'" :value="p.id" />
             </el-select>
           </el-col>
           <el-col :span="6">
@@ -89,7 +95,8 @@
         </el-row>
         <el-table :data="form.parts" border size="small" v-if="form.parts.length>0">
           <el-table-column prop="partId" label="配件ID" width="70" />
-          <el-table-column label="配件名称" width="160"><template #default="{row}">{{ getPartName(row.partId) }}</template></el-table-column>
+          <el-table-column label="配件名称" width="160"><template #default="{row}">{{ getPartName(row.partId) }}
+            <small style="display:block;color:var(--text-2)">{{ fitLabel(partList.find(p => p.id === row.partId), modelId) }}</small></template></el-table-column>
           <el-table-column prop="unitPrice" label="单价" width="80" />
           <el-table-column prop="qty" label="数量" width="60" />
           <el-table-column prop="totalPrice" label="小计" width="80" />
@@ -119,11 +126,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, computed } from 'vue';
+import { watch, ref, reactive, onMounted, computed } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import request from '../../api';
 
 import { useUserStore } from '../../stores/user';
+import { modelLabel, carLabel, fitFirst, fitLabel, matchCar } from '../../fitment';
 const user = useUserStore();
 const manager = user.hasRole('ROLE_ADMIN') || user.hasRole('ROLE_BOSS');
 const isTech = user.hasRole('ROLE_TECHNICIAN') && !manager && !user.hasRole('ROLE_RECEPTION');
@@ -142,6 +150,10 @@ const dialogVisible = ref(false);
 const isEdit = ref(false);
 const form = reactive<any>({ orderNo:'', customerId:null, vehicleId:null, technicianId:null, faultDescription:'', repairContent:'', workOrderStatus:0, laborFee:0, totalAmount:0, remark:'', parts: [] as PartItem[] });
 const partList = ref<any[]>([]);
+const models = ref<any[]>([]);
+const modelId = ref<number | null>(null);
+const currentCar = computed(() => vehicles.value.find(v => v.id === form.vehicleId) || form.vehicleSummary);
+watch([currentCar, models], () => { modelId.value = matchCar(currentCar.value, models.value); });
 const selectedPartId = ref<number | null>(null);
 const selectedPartQty = ref(1);
 const quoteDialogVisible = ref(false);
@@ -167,7 +179,8 @@ function getPartName(partId: number) {
 }
 
 async function fetchPartList() {
-  const res = await request.get('/api/part/all');
+  const [res, catalog] = await Promise.all([request.get('/api/part/with-models'), request.get('/api/vehicle-model/all')]);
+  models.value = catalog.data || [];
   partList.value = res.data || [];
 }
 
@@ -243,6 +256,8 @@ async function handleCancel(id: number) {
 async function openDialog(row?: any) {
   selectedPartId.value=null;
   pendingPartPrice=0;
+  form.vehicleSummary = null;
+  modelId.value = null;
   isEdit.value = !!row;
   if (row) {
     const res = await request.get(`/api/work-order/${row.id}`);
@@ -250,6 +265,7 @@ async function openDialog(row?: any) {
   } else {
     Object.assign(form, { id:undefined, orderNo:'', customerId:null, vehicleId:null, technicianId:null, faultDescription:'', repairContent:'', workOrderStatus:0, laborFee:0, totalAmount:0, remark:'', parts: [] });
   }
+  modelId.value = matchCar(currentCar.value, models.value);
   dialogVisible.value = true;
 }
 

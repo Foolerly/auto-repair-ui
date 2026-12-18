@@ -39,15 +39,20 @@
             <el-option v-for="o in orders" :key="o.id" :label="o.orderNo+' · '+o.faultDescription" :value="o.id" />
           </el-select>
         </el-form-item>
+        <el-form-item v-if="form.workOrderId" label="维修车辆">
+          <div>{{ carLabel(car) || '车辆信息待确认' }} · {{ selectedModelId ? modelName(selectedModelId) : '请核对车型、年款和排量' }}</div>
+        </el-form-item>
         <el-row :gutter="8" style="margin-bottom:8px">
-          <el-col :span="6"><el-select v-model="selectedPartId" placeholder="选择配件" filterable><el-option v-for="p in options" :key="p.id" :label="p.partName" :value="p.id" /></el-select></el-col>
-          <el-col :span="6"><el-select v-model="selectedModelId" placeholder="车型(可空)" clearable filterable><el-option v-for="m in models" :key="m.id" :label="modelLabel(m)" :value="m.id" /></el-select></el-col>
-          <el-col :span="4"><el-input-number v-model="selectedQty" :min="1" /></el-col>
+          <el-col :span="9"><el-select v-model="selectedPartId" placeholder="选择配件" filterable><el-option v-for="p in fitFirst(options, selectedModelId)" :key="p.id" :label="p.partName + ' · ' + fitLabel(p, selectedModelId)" :value="p.id" /></el-select></el-col>
+          <el-col :span="7"><el-select v-model="selectedModelId" :disabled="!!form.items.length || !options.length" placeholder="核对车型" clearable filterable><el-option v-for="m in models" :key="m.id" :label="modelLabel(m)" :value="m.id" /></el-select></el-col>
+          <el-col :span="4"><el-input-number style="width:100%" v-model="selectedQty" :min="1" /></el-col>
           <el-col :span="4"><el-button type="primary" @click="addItem">添加</el-button></el-col>
         </el-row>
+        <el-alert v-if="selectedPartId && selectionFit !== '适配'" :title="selectionFit + '，请核对配件规格后再添加'" type="warning" :closable="false" />
         <el-table :data="form.items" border size="small">
           <el-table-column label="配件" width="180"><template #default="{row}">{{ partName(row.partId) }}</template></el-table-column>
           <el-table-column label="车型" width="180"><template #default="{row}">{{ modelName(row.vehicleModelId) }}</template></el-table-column>
+          <el-table-column label="适配" width="100"><template #default="{row}">{{ fitLabel(options.find(p => p.id === row.partId), row.vehicleModelId) }}</template></el-table-column>
           <el-table-column prop="qty" label="数量" width="70" />
           <el-table-column label="操作"><template #default="{ $index }"><el-button size="small" type="danger" @click="form.items.splice($index,1)">删除</el-button></template></el-table-column>
         </el-table>
@@ -70,10 +75,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue';
+import { computed, ref, reactive, onMounted } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import request from '../../api';
 
+import { modelLabel, carLabel, fitFirst, fitLabel, matchCar } from '../../fitment';
+
+const car = ref();
 const search = reactive<any>({ page: 1, size: 10, status: null });
 const tableData = ref([]);
 const total = ref(0);
@@ -89,11 +97,10 @@ const selectedModelId = ref<number | null>(null);
 const selectedQty = ref(1);
 
 function partName(id: number) { return partList.value.find(p => p.id === id)?.partName || ('配件#' + id); }
-function modelLabel(m: any) { return [m.brand, m.series, m.modelYear].filter(Boolean).join(' '); }
 function modelName(id: number) { if (!id) return '-'; return models.value.find(m => m.id === id) ? modelLabel(models.value.find(m => m.id === id)) : ('车型#' + id); }
 
 async function fetchBase() {
-  const [p, m] = await Promise.all([request.get('/api/part/all'), request.get('/api/vehicle-model/all')]);
+  const [p, m] = await Promise.all([request.get('/api/part/with-models'), request.get('/api/vehicle-model/all')]);
   partList.value = p.data || [];
   models.value = m.data || [];
 }
@@ -110,16 +117,23 @@ async function fetchData() {
 
 const orders=ref<any[]>([]);
 const options=ref<any[]>([]);
+const selectionFit = computed(() => fitLabel(options.value.find(p => p.id === selectedPartId.value), selectedModelId.value));
 async function selectOrder(id:number) {
+  selectedModelId.value = null;
+  car.value = null;
+  selectedQty.value = 1;
   selectedPartId.value=null;
   form.items=[];
   options.value=[];
   const {data}=await request.get('/api/work-order/'+id);
   if (id!==form.workOrderId) return;
+  car.value = data.vehicleSummary;
+  selectedModelId.value = matchCar(car.value, models.value);
   options.value=partList.value.filter(p=>data.parts?.some((line:any)=>line.partId===p.id));
   if(!options.value.length) ElMessage.info('该工单未登记领用配件');
 }
 async function openDialog() {
+  await fetchBase();
   orders.value=(await request.get('/api/work-order',{params:{status:4,size:500}})).data.records;
   options.value=[];
   Object.assign(form, { workOrderId:null, items: [], remark: '' });
@@ -127,10 +141,15 @@ async function openDialog() {
   dialogVisible.value = true;
 }
 
-function addItem() {
+async function addItem() {
   if (!selectedPartId.value) { ElMessage.warning('请选择配件'); return; }
+  if (selectionFit.value !== '适配') {
+    const confirmed = await ElMessageBox.confirm(selectionFit.value + '，已核对实车与配件规格？', '领料确认',
+      { confirmButtonText: '已核对，添加', cancelButtonText: '返回检查', type: 'warning' }).catch(() => false);
+    if (!confirmed) return;
+  }
   form.items.push({ partId: selectedPartId.value, vehicleModelId: selectedModelId.value, qty: selectedQty.value });
-  selectedPartId.value = null; selectedModelId.value = null; selectedQty.value = 1;
+  selectedPartId.value = null; selectedQty.value = 1;
 }
 
 async function handleSave() {
