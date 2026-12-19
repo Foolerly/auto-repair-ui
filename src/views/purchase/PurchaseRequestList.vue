@@ -14,10 +14,12 @@
       <el-table-column prop="id" label="ID" width="60" />
       <el-table-column prop="requestNo" label="申请单号" width="180" />
       <el-table-column label="配件" width="200">
-        <template #default="{row}">{{ partName(row.partId) }}</template>
+        <template #default="{row}">{{ row.partName || ('配件#' + row.partId) }}</template>
       </el-table-column>
-      <el-table-column prop="qty" label="数量" width="80" />
-      <el-table-column prop="detail" label="采购明细" min-width="180" show-overflow-tooltip />
+      <el-table-column prop="spec" label="规格" min-width="120" show-overflow-tooltip />
+      <el-table-column label="数量" width="100">
+        <template #default="{row}">{{ row.qty }} {{ row.unit }}</template>
+      </el-table-column>
       <el-table-column prop="reason" label="原因" show-overflow-tooltip />
       <el-table-column label="状态" width="100">
         <template #default="{row}">{{ ['待处理','已转采购','已拒绝'][row.status] }}</template>
@@ -47,13 +49,10 @@
       <el-form :model="form" label-width="70px">
         <el-form-item label="配件" required>
           <el-select v-model="form.partId" filterable style="width:100%">
-            <el-option v-for="p in partList" :key="p.id" :label="p.partName" :value="p.id" />
+            <el-option v-for="p in partList" :key="p.id" :label="[p.partName, p.spec].filter(Boolean).join(' · ')" :value="p.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="数量" required><el-input-number v-model="form.qty" :min="1" /></el-form-item>
-        <el-form-item label="采购明细">
-          <el-input v-model="form.detail" type="textarea" :rows="2" placeholder="如：壳牌机油 4桶、博世机滤 2个" />
-        </el-form-item>
         <el-form-item label="原因"><el-input v-model="form.reason" /></el-form-item>
       </el-form>
       <template #footer>
@@ -74,10 +73,8 @@ const tableData = ref([]);
 const total = ref(0);
 const loading = ref(false);
 const dialogVisible = ref(false);
-const form = reactive<any>({ partId: null, qty: 1, detail: '', reason: '' });
+const form = reactive({ partId: null as number | null, qty: 1, reason: '' });
 const partList = ref<any[]>([]);
-
-function partName(id: number) { return partList.value.find(p => p.id === id)?.partName || ('配件#' + id); }
 
 async function fetchParts() { const res = await request.get('/api/part/all'); partList.value = res.data || []; }
 
@@ -91,7 +88,11 @@ async function fetchData() {
   loading.value = false;
 }
 
-function openDialog() { Object.assign(form, { partId: null, qty: 1, detail: '', reason: '' }); dialogVisible.value = true; }
+async function openDialog() {
+  Object.assign(form, { partId: null, qty: 1, reason: '' });
+  await fetchParts();
+  dialogVisible.value = true;
+}
 
 async function handleSave() {
   await request.post('/api/purchase-request', { ...form });
@@ -124,5 +125,5 @@ async function handleDelete(id: number) {
   fetchData();
 }
 
-onMounted(() => { fetchParts(); fetchData(); });
+onMounted(fetchData);
 </script>
